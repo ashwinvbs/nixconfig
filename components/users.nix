@@ -78,11 +78,7 @@ in
     users.users = lib.mapAttrs (shortname: user: {
       isNormalUser = true;
       description = user.fullname;
-      hashedPassword =
-        if builtins.pathExists "/etc/nixos/secrets/${user.passprefix}_pass.txt" then
-          lib.strings.fileContents "/etc/nixos/secrets/${user.passprefix}_pass.txt"
-        else
-          null;
+      hashedPasswordFile = "/etc/nixos/secrets/${user.passprefix}_pass.txt";
       extraGroups = lib.optionals user.isAdmin (
         [
           "dialout"
