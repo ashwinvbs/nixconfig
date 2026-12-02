@@ -1,5 +1,5 @@
 # If building in isolation, build with the following command
-# NIXPKGS_ALLOW_UNFREE=1 nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.05 -I nixos-config=./testvm.nix
+# NIXPKGS_ALLOW_UNFREE=1 nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.11 -I nixos-config=./testvm.nix
 # Ref: https://nix.dev/tutorials/nixos/nixos-configuration-on-vm
 
 { lib, ... }:

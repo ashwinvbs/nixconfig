@@ -15,7 +15,7 @@ in
         user = "ollama";
         group = "ollama";
         # The default path is managed by service, so we cant bind mount into it.
-        models = "/var/lib/ollama-models";
+        modelsDir = "/var/lib/ollama-models";
         environmentVariables = {
           OLLAMA_CONTEXT_LENGTH = "32768";
           OLLAMA_FLASH_ATTENTION = "1";
@@ -27,7 +27,7 @@ in
     (lib.mkIf (config.services.ollama.enable && config.installconfig.impermanence.enable) {
       environment.persistence."/nix/state".directories = [
         {
-          directory = config.services.ollama.models;
+          directory = config.services.ollama.modelsDir;
           user = config.services.ollama.user;
           group = config.services.ollama.group;
           mode = "0700";

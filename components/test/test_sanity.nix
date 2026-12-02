@@ -2,7 +2,7 @@
 # Ref: https://nix.dev/tutorials/nixos/integration-testing-using-virtual-machines.html
 
 let
-  nixpkgs = fetchTarball "https://github.com/NixOS/nixpkgs/tarball/nixos-26.05";
+  nixpkgs = fetchTarball "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
   pkgs = import nixpkgs {
     config.allowUnfree = true;
     overlays = [ ];

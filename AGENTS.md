@@ -104,9 +104,9 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).
 ## Common tasks
 
 - **Format (do this before committing):** `nix fmt` (uses `nixfmt-tree`).
-- **Validate (mandatory for agents):** any diff implemented by an agent has to be
-  validated by running the tests (`nix-build ./components/test/test_*.nix`) — see
-  Build / test harnesses below.
+- **Validate (mandatory for agents):** run the tests on the *unmodified* tree first to
+  gather a baseline, then validate any diff by running the tests
+  (`nix-build ./components/test/test_*.nix`) — see Build / test harnesses below.
 - **Add a service/tool:** create `components/packageconfig/<name>.nix` in the module
   shape above and add it to `components/packageconfig/default.nix`.
 - **Add hardware support:** create `components/hardware/<name>.nix` and add it to
@@ -118,6 +118,11 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).
 
 ## Build / test harnesses
 
+**Before starting any task, an agent must run the tests on the unmodified tree to
+gather a baseline.** Record which harnesses pass and which fail *before* touching
+anything; a failing test is only a regression if it passed at baseline. Do this first
+— a pre-existing failure that is discovered only after edits cannot be attributed.
+
 **Any diff implemented by an agent must be validated by running the tests.** Do not
 stop at `nix-instantiate --parse` or an eval check — run the relevant harness(es)
 below (typically `test_sanity.nix` and `test_impermanence.nix`) and confirm they pass
@@ -127,9 +132,9 @@ before the change is considered complete.
 | --- | --- | --- |
 | Format | `nix fmt` | `nixfmt-tree` from `flake.nix`. |
 | Quick VM | `test-nixconfig [path]` | Builds and runs a throwaway VM from a config file or a dir containing `default.nix` (defaults to `.`). |
-| Sanity Test | `nix-build ./components/test/test_sanity.nix` | `runNixOSTest`; expects `google-chrome-stable`. Pins nixpkgs `nixos-26.05`. |
-| Impermanence Test | `nix-build ./components/test/test_impermanence.nix` | `runNixOSTest`; two nodes (impermanence on vs off); asserts owner/group/mode of every persisted directory match. On the reference node each directory must be created by its owning service/client app (`mkdir` forbidden). Pins nixpkgs `nixos-26.05`. |
-| Base VM for test | `nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.05 -I nixos-config=./components/test/testvm.nix` | Boots the full config with all `installconfig.*` toggles on (see the coverage contract below). |
+| Sanity Test | `nix-build ./components/test/test_sanity.nix` | `runNixOSTest`; expects `google-chrome-stable`. Pins nixpkgs `nixos-26.11`. |
+| Impermanence Test | `nix-build ./components/test/test_impermanence.nix` | `runNixOSTest`; two nodes (impermanence on vs off); asserts owner/group/mode of every persisted directory match. On the reference node each directory must be created by its owning service/client app (`mkdir` forbidden). Pins nixpkgs `nixos-26.11`. |
+| Base VM for test | `nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.11 -I nixos-config=./components/test/testvm.nix` | Boots the full config with all `installconfig.*` toggles on (see the coverage contract below). |
 | Installer ISO | `nix-build '<nixpkgs/nixos>' -A config.system.build.isoImage -I nixos-config=installer/installer-image.nix` | Produces the install medium. |
 | Embedded images | `nix build ./embedded/raspi4` (and `./embedded/pinephone`) | Independent flakes; `pinephone` also exposes a `nix run ./embedded/pinephone#vm` app. |
 
@@ -165,7 +170,7 @@ Maintenance commands available on configured hosts: `nixos-update`,
   `nixosConfigurations`, so `nixos-rebuild switch --flake .#host` is not the workflow;
   hosts consume this repo via `builtins.fetchGit` from a generated `configuration.nix`.
 - **Channels, not lockfiles, drive hosts.** Test/embedded targets pin specific nixpkgs
-  releases (e.g. `nixos-26.05`), while host updates flow through channels +
+  releases (e.g. `nixos-26.11`), while host updates flow through channels +
   `system.autoUpgrade`.
 - **`users.mutableUsers = false`** (`base.nix`). User passwords come from
   `/etc/nixos/secrets/<passprefix>_pass.txt` (see `utils/adduser.nix`); interactive
