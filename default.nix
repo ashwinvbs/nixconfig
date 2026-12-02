@@ -10,14 +10,7 @@ let
   ];
 in
 {
-  imports = [
-    ./components
-    (import ./utils/adduser.nix {
-      shortname = "ashwin";
-      fullname = "Ashwin Balasubramaniyan";
-      isAdmin = true;
-    })
-  ];
+  imports = [ ./components ];
 
   config = lib.mkMerge [
     ({
@@ -29,6 +22,12 @@ in
       };
 
       installconfig.impermanence.enable = true;
+
+      installconfig.users.ashwin = {
+        fullname = "Ashwin Balasubramaniyan";
+        isAdmin = true;
+      };
+
       users.users.ashwin.openssh.authorizedKeys.keys = authorizedKeys;
       boot.initrd.network.ssh.authorizedKeys = authorizedKeys;
     })

@@ -21,15 +21,15 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 
 | Path | What it is / when you touch it |
 | --- | --- |
-| `default.nix` | Root module. Imports `./components` + `utils/adduser.nix`; applies host-specific overrides keyed on `networking.hostName`. |
-| `components/default.nix` | Aggregates `base.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
+| `default.nix` | Root module. Imports `./components` + declares `ashwin` via `installconfig.users`; applies host-specific overrides keyed on `networking.hostName`. |
+| `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
 | `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.{intelgpu,amdgpu}`), `fwupd`, `fstrim`, swap, host-platform config (`hostplatform.nix`: EFI boot, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
 | `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, coder, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
 | `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `nixos-upgrade-branch`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
 | `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `testvm.nix` (a full test host config). |
-| `utils/adduser.nix` | Declares a user + impermanence persistence + admin groups. Import it with an attrset, e.g. `(import ./utils/adduser.nix { shortname = "ashwin"; isAdmin = true; })`. |
+| `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
 | `utils/addmicrovm.nix` | Declares a `microvm.nix` host-scoped guest; import with `{ vmname, ncpu, memsize, ... }`. |
 | `installer/` | `installer-image.nix` builds the install ISO; `setupfs.sh` (bash) and `setupfs.ts` (Deno) are the filesystem setup scripts. |
 | `embedded/raspi4/`, `embedded/pinephone/` | Standalone flakes for SBC targets. |
@@ -39,7 +39,7 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 
 1. On an installed machine, `/etc/nixos/configuration.nix` does
    `builtins.fetchGit { url = ".../nixconfig.git"; ref = "main"; }` and imports it.
-2. That resolves to `default.nix`, which imports `components/` and `utils/adduser.nix`.
+2. That resolves to `default.nix`, which imports `components/` and declares users via `installconfig.users`.
 3. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig.
 4. Host differences are selected by `networking.hostName` (see below); feature toggles
    come from `installconfig.*`.
@@ -93,6 +93,7 @@ Rules and conventions:
 | `installconfig.godotdev` | `components/packageconfig/devtools.nix` |
 | `installconfig.enableAudioSink` | `components/packageconfig/audio_sink.nix` |
 | `installconfig.enableVirtualCamera` | `components/packageconfig/virtual_camera.nix` |
+| `installconfig.users` | `components/users.nix` |
 
 Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,
@@ -173,7 +174,7 @@ Maintenance commands available on configured hosts: `nixos-update`,
   releases (e.g. `nixos-26.11`), while host updates flow through channels +
   `system.autoUpgrade`.
 - **`users.mutableUsers = false`** (`base.nix`). User passwords come from
-  `/etc/nixos/secrets/<passprefix>_pass.txt` (see `utils/adduser.nix`); interactive
+  `/etc/nixos/secrets/<passprefix>_pass.txt` (see `components/users.nix`); interactive
   `passwd` changes will not persist.
 - **Impermanence.** Root is a tmpfs (`size=8G`) when `installconfig.impermanence.enable`
   is set; persistent state lives under `/nix/state`. Anything that must survive a reboot

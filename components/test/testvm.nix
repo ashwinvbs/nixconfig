@@ -5,16 +5,7 @@
 { lib, ... }:
 
 {
-  imports = [
-    ../default.nix
-
-    (import ../../utils/adduser.nix {
-      shortname = "testuser";
-      fullname = "Test User";
-      isAdmin = true;
-      passprefix = "../../blarg";
-    })
-  ];
+  imports = [ ../default.nix ];
 
   services.displayManager.autoLogin = {
     enable = true;
@@ -24,6 +15,11 @@
   networking.hostName = "testing";
 
   installconfig = {
+    users.testuser = {
+      fullname = "Test User";
+      isAdmin = true;
+      passprefix = "../../blarg";
+    };
     impermanence = {
       enable = true;
       retainLogs = true;

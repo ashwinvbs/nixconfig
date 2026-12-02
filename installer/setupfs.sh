@@ -69,9 +69,9 @@ imports =
   [
     ./hardware-configuration.nix
     "\${nixconfig}"
-    # (import "\${nixconfig}/utils/adduser.nix" { shortname = "user"; fullname = "User user"; persist = { directories = [ "." ]; }; })
   ];
   networking.hostName = "$MACHINE";
+  # Add users like: installconfig.users.user = { fullname = "User user"; persist = { directories = [ "." ]; }; };
 }
 EOL
 
