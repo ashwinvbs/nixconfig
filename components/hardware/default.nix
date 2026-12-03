@@ -5,6 +5,7 @@
 
 {
   imports = [
+    ./disk.nix
     ./gpu.nix
     ./hostplatform.nix
     ./print_and_scan.nix
@@ -18,12 +19,5 @@
       # SSD management service
       fstrim.enable = true;
     };
-
-    swapDevices = [
-      {
-        device = "/dev/disk/by-partlabel/swap";
-        randomEncryption.enable = true;
-      }
-    ];
   };
 }

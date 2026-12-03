@@ -16,10 +16,11 @@ maintenance.
 ## Installation
 
 1. Boot the installer image and run the `setupfs` command to prepare the filesystem.
-   The ISO's `setupfs` is the bash script `installer/setupfs.sh`:
-   - `setupfs -d|--disk /dev/<disk> -m|--machine <hostname> -e|--encryption plain|password`
-   - A newer Deno variant, `installer/setupfs.ts`, instead takes `--disk`, `--machine`,
-     `--swapsize`, and `--encrypt`/`--no-encrypt`.
+   The ISO's `setupfs` is the Deno script `installer/setupfs.ts`:
+   - `setupfs --disk /dev/<disk> --machine <hostname> [--swapsize <GiB>=4] [--encrypt|--no-encrypt]`
+   - Partition layout is fixed and load-bearing (referenced by
+     `hosts/hardware-common.nix` as `by-id/<diskid>-partN`): part1 = boot,
+     part2 = swap (always present, minimum 4 GiB), part3 = system (/nix).
 2. Install the system with:
    - `setupnixos` (which runs `nixos-install --no-root-passwd`).
 3. Add additional user passwords with `mkpasswd -m sha-512 > <file>` under

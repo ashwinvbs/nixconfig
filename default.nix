@@ -21,8 +21,6 @@ in
         android_sdk.accept_license = true;
       };
 
-      installconfig.impermanence.enable = true;
-
       installconfig.users.ashwin = {
         fullname = "Ashwin Balasubramaniyan";
         isAdmin = true;

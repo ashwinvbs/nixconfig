@@ -6,7 +6,25 @@
   ...
 }:
 let
-  setupfs-script = pkgs.writeShellScriptBin "setupfs" (lib.strings.fileContents ./setupfs.sh);
+  # setupfs.ts (Deno) is the single filesystem setup script. Its jsr deps are
+  # pinned by deno.json/deno.lock, bundled here so the lock is enforced at run
+  # time. First invocation fetches the pinned jsr deps (the ISO's install flow
+  # needs network anyway) into DENO_DIR.
+  setupfs-src = pkgs.runCommand "setupfs-src" { } ''
+    mkdir -p $out
+    cp ${./setupfs.ts} $out/setupfs.ts
+    cp ${../deno.json} $out/deno.json
+    cp ${../deno.lock} $out/deno.lock
+  '';
+  setupfs-script = pkgs.writeShellScriptBin "setupfs" ''
+    export DENO_DIR=''${DENO_DIR:-/tmp/deno-cache}
+    # Copy out of the read-only store: deno may refresh the lock on resolve.
+    workdir="''${DENO_DIR}/setupfs"
+    mkdir -p "$workdir"
+    cp -f ${setupfs-src}/* "$workdir"/
+    cd "$workdir"
+    exec ${pkgs.deno}/bin/deno run --allow-all setupfs.ts "$@"
+  '';
   setupnixos-script = pkgs.writeShellScriptBin "setupnixos" "nixos-install --no-root-passwd --option tarball-ttl 0";
 in
 {

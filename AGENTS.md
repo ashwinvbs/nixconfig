@@ -30,7 +30,7 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 | `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `nixos-upgrade-branch`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
 | `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `testvm.nix` (a full test host config). |
 | `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
-| `installer/` | `installer-image.nix` builds the install ISO; `setupfs.sh` (bash) and `setupfs.ts` (Deno) are the filesystem setup scripts. |
+| `installer/` | `installer-image.nix` builds the install ISO; `setupfs.ts` (Deno) is the filesystem setup script (fixed partition layout: part1 boot, part2 swap ≥4G, part3 /nix — numbering referenced by `hosts/hardware-common.nix`). |
 | `embedded/raspi4/`, `embedded/pinephone/` | Standalone flakes for SBC targets. |
 | `flake.nix` | Provides only a `formatter` (`nixfmt-tree`). **No `nixosConfigurations` output.** |
 
@@ -84,7 +84,7 @@ Rules and conventions:
 | Option | Module |
 | --- | --- |
 | `installconfig.workstationComponents` | `components/workstation.nix` |
-| `installconfig.impermanence.enable` | `components/packageconfig/default.nix` |
+| `installconfig.impermanence.enable` | `components/packageconfig/default.nix` (default: `true`) |
 | `installconfig.impermanence.retainLogs` | `components/packageconfig/default.nix` |
 | `installconfig.hardware.intelgpu` | `components/hardware/gpu.nix` |
 | `installconfig.hardware.amdgpu` | `components/hardware/gpu.nix` |
@@ -93,6 +93,8 @@ Rules and conventions:
 | `installconfig.enableAudioSink` | `components/packageconfig/audio_sink.nix` |
 | `installconfig.enableVirtualCamera` | `components/packageconfig/virtual_camera.nix` |
 | `installconfig.users` | `components/users.nix` |
+| `installconfig.hardware.disk.id` | `components/hardware/disk.nix` |
+| `installconfig.hardware.disk.systemluks` | `components/hardware/disk.nix` |
 
 Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,

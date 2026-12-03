@@ -218,7 +218,7 @@ try {
 const flags = parseArgs(Deno.args, {
     string: ["disk", "machine", "swapsize"],
     boolean: ["encrypt"],
-    default: { encrypt: true, disk: "", machine: "", swapsize: "0" },
+    default: { encrypt: true, disk: "", machine: "", swapsize: "4" },
     negatable: ["encrypt"],
 });
 
@@ -229,7 +229,11 @@ const encrypt: boolean = flags.encrypt;
 if (!check_block_device(disk)) throw new Error("Invalid disk path.");
 if (hostname.length == 0) throw new Error("Empty machine name provided");
 const swapsize = parseInt(flags.swapsize?.toString() || "-1");
-if (swapsize < 0) throw new Error("Invalid swap size provided");
+if (Number.isNaN(swapsize) || swapsize < 4) {
+    throw new Error(
+        "Invalid swap size provided: must be an integer >= 4 (GiB)",
+    );
+}
 
 // Gather passwords
 const cryptpass: string | undefined = encrypt
@@ -248,6 +252,9 @@ const throbber = start_throbber();
 
 await prepare_fake_root();
 
+// Partition numbering is load-bearing: sgdisk assigns part numbers in
+// creation order, and hosts/hardware-common.nix refers to them as
+// part1 = boot, part2 = swap, part3 = system (/nix). Keep this order.
 await partition_disks(disk, [
     {
         label: "nixboot",
@@ -255,14 +262,11 @@ await partition_disks(disk, [
         size: "+1G",
         mount_path: "/boot",
     },
-    // Only includes this object if enableswap is true
-    ...(swapsize > 0
-        ? [{
-            label: "swap",
-            type: "8200",
-            size: `+${swapsize}G`,
-        }]
-        : []),
+    {
+        label: "swap",
+        type: "8200",
+        size: `+${swapsize}G`,
+    },
     {
         label: "nixsystem",
         type: "8300",

@@ -2,10 +2,12 @@
   "version": "5",
   "specifiers": {
     "jsr:@david/console-static-text@0.3": "0.3.0",
+    "jsr:@david/dax@*": "0.45.0",
     "jsr:@david/dax@0.45": "0.45.0",
     "jsr:@david/path@0.2": "0.2.0",
     "jsr:@david/which@~0.4.1": "0.4.1",
     "jsr:@std/bytes@^1.0.6": "1.0.6",
+    "jsr:@std/cli@*": "1.0.27",
     "jsr:@std/cli@^1.0.27": "1.0.27",
     "jsr:@std/fmt@1": "1.0.9",
     "jsr:@std/fmt@^1.0.9": "1.0.9",

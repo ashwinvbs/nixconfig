@@ -21,7 +21,6 @@
       passprefix = "../../blarg";
     };
     impermanence = {
-      enable = true;
       retainLogs = true;
     };
     devtools = true;

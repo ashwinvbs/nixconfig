@@ -5,7 +5,11 @@
 
 {
   options.installconfig.impermanence = {
-    enable = lib.mkEnableOption "Enable impermanence";
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Enable impermanence";
+    };
     retainLogs = lib.mkEnableOption "Retain logs over reboots";
   };
 
