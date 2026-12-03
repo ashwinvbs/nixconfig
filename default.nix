@@ -31,6 +31,7 @@ in
     })
 
     (lib.mkIf (config.networking.hostName == "nuc") {
+      installconfig.hardware.cpu = "intel";
       installconfig.hardware.gpu = [ "intel" ];
 
       services = {
@@ -46,6 +47,7 @@ in
 
     (lib.mkIf (config.networking.hostName == "rig") {
       installconfig = {
+        hardware.cpu = "amd";
         hardware.gpu = [ "amd" ];
         workstationComponents = true;
       };
@@ -71,6 +73,7 @@ in
 
     (lib.mkIf (config.networking.hostName == "fw") {
       installconfig = {
+        hardware.cpu = "intel";
         hardware.gpu = [ "intel" ];
         workstationComponents = true;
       };

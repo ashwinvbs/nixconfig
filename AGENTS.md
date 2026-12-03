@@ -25,7 +25,7 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 | `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
-| `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), disk/partition config (`disk.nix`), `fwupd`, `fstrim`, host-platform config (`hostplatform.nix`: EFI boot, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
+| `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk/partition config (`disk.nix`), `fwupd`, `fstrim`, host-platform config (`hostplatform.nix`: EFI boot, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
 | `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, coder, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
 | `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `nixos-upgrade-branch`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
 | `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `testvm.nix` (a full test host config). |
@@ -87,6 +87,7 @@ Rules and conventions:
 | `installconfig.impermanence.enable` | `components/packageconfig/default.nix` (default: `true`) |
 | `installconfig.impermanence.retainLogs` | `components/packageconfig/default.nix` |
 | `installconfig.hardware.gpu` | `components/hardware/gpu.nix` |
+| `installconfig.hardware.cpu` | `components/hardware/cpu.nix` |
 | `installconfig.devtools` | `components/packageconfig/devtools.nix` |
 | `installconfig.godotdev` | `components/packageconfig/devtools.nix` |
 | `installconfig.enableAudioSink` | `components/packageconfig/audio_sink.nix` |

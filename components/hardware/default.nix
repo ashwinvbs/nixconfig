@@ -5,6 +5,7 @@
 
 {
   imports = [
+    ./cpu.nix
     ./disk.nix
     ./gpu.nix
     ./hostplatform.nix
