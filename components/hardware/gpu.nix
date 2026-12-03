@@ -5,20 +5,33 @@
   ...
 }:
 
+let
+  inherit (config.installconfig.hardware) gpu;
+in
 {
-  options.installconfig.hardware = {
-    amdgpu = lib.mkEnableOption "Enable driver support for amdgpu";
-    intelgpu = lib.mkEnableOption "Enable driver support for intel gpu";
+  options.installconfig.hardware.gpu = lib.mkOption {
+    type = lib.types.listOf (
+      lib.types.enum [
+        "intel"
+        "amd"
+      ]
+    );
+    default = [ ];
+    description = ''
+      GPU driver stacks to enable: "intel" and/or "amd". An empty list
+      disables GPU-specific configuration. Multiple values (e.g. a hybrid
+      intel iGPU + amd dGPU laptop) enable both stacks.
+    '';
   };
 
   config = lib.mkMerge [
-    (lib.mkIf config.installconfig.hardware.amdgpu {
+    (lib.mkIf (lib.elem "amd" gpu) {
       environment.systemPackages = with pkgs; [ radeontop ];
 
       services.xserver.videoDrivers = [ "amdgpu" ];
     })
 
-    (lib.mkIf config.installconfig.hardware.intelgpu {
+    (lib.mkIf (lib.elem "intel" gpu) {
       environment.systemPackages = with pkgs; [ intel-gpu-tools ];
 
       boot.initrd.kernelModules = [ "i915" ];

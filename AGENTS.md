@@ -25,7 +25,7 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 | `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
-| `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.{intelgpu,amdgpu}`), `fwupd`, `fstrim`, swap, host-platform config (`hostplatform.nix`: EFI boot, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
+| `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), disk/partition config (`disk.nix`), `fwupd`, `fstrim`, host-platform config (`hostplatform.nix`: EFI boot, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
 | `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, coder, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
 | `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `nixos-upgrade-branch`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
 | `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `testvm.nix` (a full test host config). |
@@ -47,9 +47,9 @@ Known hostnames used in `default.nix`:
 
 | `networking.hostName` | Applied config |
 | --- | --- |
-| `nuc` | `installconfig.hardware.intelgpu` |
-| `rig` | `installconfig.hardware.amdgpu` + `installconfig.workstationComponents` |
-| `fw` | `installconfig.hardware.intelgpu` + `installconfig.workstationComponents` (Framework kernel params, `acpilight`) |
+| `nuc` | `installconfig.hardware.gpu = [ "intel" ]` |
+| `rig` | `installconfig.hardware.gpu = [ "amd" ]` + `installconfig.workstationComponents` |
+| `fw` | `installconfig.hardware.gpu = [ "intel" ]` + `installconfig.workstationComponents` (Framework kernel params, `acpilight`) |
 | `testing` | Test host, defined in `components/test/testvm.nix` |
 
 ## The component convention (important)
@@ -86,8 +86,7 @@ Rules and conventions:
 | `installconfig.workstationComponents` | `components/workstation.nix` |
 | `installconfig.impermanence.enable` | `components/packageconfig/default.nix` (default: `true`) |
 | `installconfig.impermanence.retainLogs` | `components/packageconfig/default.nix` |
-| `installconfig.hardware.intelgpu` | `components/hardware/gpu.nix` |
-| `installconfig.hardware.amdgpu` | `components/hardware/gpu.nix` |
+| `installconfig.hardware.gpu` | `components/hardware/gpu.nix` |
 | `installconfig.devtools` | `components/packageconfig/devtools.nix` |
 | `installconfig.godotdev` | `components/packageconfig/devtools.nix` |
 | `installconfig.enableAudioSink` | `components/packageconfig/audio_sink.nix` |
@@ -98,7 +97,7 @@ Rules and conventions:
 
 Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,
-`intelgpu`, `amdgpu`, mirroring upstream `hardware.amdgpu`). Grouping is still split:
+and enum values like `intel`/`amd` in `installconfig.hardware.gpu`). Grouping is still split:
 GPU options live under `installconfig.hardware.*`, everything else is flat. Don't rename
 options without updating every call site — `default.nix`, `components/test/testvm.nix`,
 and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).

@@ -25,10 +25,10 @@
     };
     devtools = true;
     godotdev = true;
-    hardware = {
-      intelgpu = true;
-      amdgpu = true;
-    };
+    hardware.gpu = [
+      "intel"
+      "amd"
+    ];
     workstationComponents = true;
     enableVirtualCamera = true;
     enableAudioSink = true;

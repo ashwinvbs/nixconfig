@@ -31,7 +31,7 @@ in
     })
 
     (lib.mkIf (config.networking.hostName == "nuc") {
-      installconfig.hardware.intelgpu = true;
+      installconfig.hardware.gpu = [ "intel" ];
 
       services = {
         tailscale.provisionCert.enable = true;
@@ -46,7 +46,7 @@ in
 
     (lib.mkIf (config.networking.hostName == "rig") {
       installconfig = {
-        hardware.amdgpu = true;
+        hardware.gpu = [ "amd" ];
         workstationComponents = true;
       };
 
@@ -71,7 +71,7 @@ in
 
     (lib.mkIf (config.networking.hostName == "fw") {
       installconfig = {
-        hardware.intelgpu = true;
+        hardware.gpu = [ "intel" ];
         workstationComponents = true;
       };
 
