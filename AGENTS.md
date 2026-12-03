@@ -175,19 +175,19 @@ Maintenance commands available on configured hosts: `nixos-update`,
   releases (e.g. `nixos-26.11`), while host updates flow through channels +
   `system.autoUpgrade`.
 - **`users.mutableUsers = false`** (`base.nix`). User passwords come from
-  `/etc/nixos/secrets/<passprefix>_pass.txt` (see `components/users.nix`); interactive
+  `/nix/secrets/<passprefix>_pass.txt` (see `components/users.nix`); interactive
   `passwd` changes will not persist.
 - **Impermanence.** Root is a tmpfs (`size=8G`) when `installconfig.impermanence.enable`
   is set; persistent state lives under `/nix/state`. Anything that must survive a reboot
   (service state dirs, user files) must be added to `environment.persistence."/nix/state"`.
-- **Secrets** live in `/etc/nixos/secrets/`, which `setupfs` symlinks into the
-  persistence store. Do not commit secrets or authoring SSH keys.
+- **Secrets** live in `/nix/secrets/` (on the persistent `/nix` volume — no
+  persistence plumbing needed). Do not commit secrets or authoring SSH keys.
 - `nixpkgs.config.allowUnfree` and `android_sdk.accept_license` are set directly in
   `default.nix` (not in a component) because they conflict with the test framework.
 
 ## Safety / do-not
 
-- Do not modify `authorizedKeys` or anything under `/etc/nixos/secrets`.
+- Do not modify `authorizedKeys` or anything under `/nix/secrets`.
 - Treat `reboot-to-firmware`, `nixos-update`, and `nixos-upgrade-branch` as
   system-affecting: confirm before running them, and never run them as part of a
   change whose intent you have not verified.

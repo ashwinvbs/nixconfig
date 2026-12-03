@@ -24,7 +24,7 @@ maintenance.
 2. Install the system with:
    - `setupnixos` (which runs `nixos-install --no-root-passwd`).
 3. Add additional user passwords with `mkpasswd -m sha-512 > <file>` under
-   `/etc/nixos/secrets/`.
+   `/nix/secrets/`.
 
 ## System maintenance
 

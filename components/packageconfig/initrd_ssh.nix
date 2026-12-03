@@ -13,8 +13,8 @@
       networking.networkmanager.enable = lib.mkForce false;
       boot.initrd = {
         network.ssh.hostKeys = [
-          "/etc/nixos/secrets/initrd/ssh_host_rsa_key"
-          "/etc/nixos/secrets/initrd/ssh_host_ed25519_key"
+          "/nix/secrets/initrd/ssh_host_rsa_key"
+          "/nix/secrets/initrd/ssh_host_ed25519_key"
         ];
         systemd.network.enable = true;
       };

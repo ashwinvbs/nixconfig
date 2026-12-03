@@ -152,21 +152,18 @@ async function partition_disks(
 async function post_disk_ready(userpass: string, hostname: string) {
     throbber_message = "Finishing setup";
 
-    await Deno.mkdir("/mnt/nix/state/etc/nixos/secrets", { recursive: true });
-    await Deno.chmod("/mnt/nix/state/etc/nixos/secrets", 0o0700);
+    await Deno.mkdir("/mnt/nix/secrets", { recursive: true });
+    await Deno.chmod("/mnt/nix/secrets", 0o0700);
 
     // Need this to sidestep impermanence
     await Deno.symlink("../nix/state/etc/nixos", "/mnt/etc/nixos");
 
     // Need this so we can have absolute paths for secrets
-    await Deno.symlink(
-        "../../mnt/nix/state/etc/nixos/secrets",
-        "/etc/nixos/secrets",
-    );
+    await Deno.symlink("../mnt/nix/secrets", "/nix/secrets");
 
     await $`mkpasswd -s -m sha-512`
         .stdinText(userpass)
-        .stdout($.path("/mnt/etc/nixos/secrets/ashwin_pass.txt"));
+        .stdout($.path("/mnt/nix/secrets/ashwin_pass.txt"));
 
     await $`nixos-generate-config --root /mnt`;
 
@@ -209,7 +206,7 @@ if (Deno.uid() != 0) throw new Error("Script requires root privileges");
 // Cleanup previous attempts if necessary
 await $`umount -Rq /mnt`.noThrow();
 try {
-    await Deno.remove("/etc/nixos/secrets");
+    await Deno.remove("/nix/secrets");
 } catch (err) {
     if (!(err instanceof Deno.errors.NotFound)) throw err;
 }

@@ -49,7 +49,7 @@ let
         passprefix = mkOption {
           type = types.str;
           default = name;
-          description = "Password file prefix; reads /etc/nixos/secrets/<passprefix>_pass.txt.";
+          description = "Password file prefix; reads /nix/secrets/<passprefix>_pass.txt.";
         };
 
         isAdmin = mkOption {
@@ -78,7 +78,7 @@ in
     users.users = lib.mapAttrs (shortname: user: {
       isNormalUser = true;
       description = user.fullname;
-      hashedPasswordFile = "/etc/nixos/secrets/${user.passprefix}_pass.txt";
+      hashedPasswordFile = "/nix/secrets/${user.passprefix}_pass.txt";
       extraGroups = lib.optionals user.isAdmin (
         [
           "dialout"
