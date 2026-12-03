@@ -16,10 +16,14 @@ in
     ({
       # TODO: Figure our how to move this to components.
       # For now keep here as this conflicts with test framework.
+      # (Same for nixpkgs.hostPlatform: the test harness supplies pkgs to
+      # nodes, making these read-only there.)
       nixpkgs.config = {
         allowUnfree = true;
         android_sdk.accept_license = true;
       };
+
+      nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
       installconfig.users.ashwin = {
         fullname = "Ashwin Balasubramaniyan";
