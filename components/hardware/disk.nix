@@ -48,41 +48,59 @@ in
     };
   };
 
-  config = lib.mkIf hasDisk {
-    assertions = [
-      {
-        assertion = config.installconfig.impermanence.enable;
-        message = ''
-          installconfig.hardware.disk.id is set, which configures the
-          part1/boot, part2/swap, part3/nix layout for an impermanence root,
-          but installconfig.impermanence.enable is false.
-        '';
-      }
-    ];
-
-    fileSystems."/boot" = lib.mkDefault {
-      device = diskPart 1;
-      fsType = "vfat";
-      options = [
-        "fmask=0077"
-        "dmask=0077"
+  config = lib.mkMerge [
+    (lib.mkIf hasDisk {
+      assertions = [
+        {
+          assertion = config.installconfig.impermanence.enable;
+          message = ''
+            installconfig.hardware.disk.id is set, which configures the
+            part1/boot, part2/swap, part3/nix layout for an impermanence root,
+            but installconfig.impermanence.enable is false.
+          '';
+        }
       ];
-    };
 
-    fileSystems."/nix" = lib.mkDefault {
-      device = if systemluks then "/dev/mapper/nixsystem" else diskPart 3;
-      fsType = "ext4";
-    };
+      fileSystems."/boot" = lib.mkDefault {
+        device = diskPart 1;
+        fsType = "vfat";
+        options = [
+          "fmask=0077"
+          "dmask=0077"
+        ];
+      };
 
-    boot.initrd.luks.devices = lib.mkIf systemluks {
-      "nixsystem".device = lib.mkDefault (diskPart 3);
-    };
+      fileSystems."/nix" = lib.mkDefault {
+        device = if systemluks then "/dev/mapper/nixsystem" else diskPart 3;
+        fsType = "ext4";
+      };
 
-    swapDevices = lib.mkDefault [
-      {
-        device = diskPart 2;
-        randomEncryption.enable = true;
-      }
-    ];
-  };
+      boot.initrd.luks.devices = lib.mkIf systemluks {
+        "nixsystem".device = lib.mkDefault (diskPart 3);
+      };
+
+      swapDevices = lib.mkDefault [
+        {
+          device = diskPart 2;
+          randomEncryption.enable = true;
+        }
+      ];
+    })
+
+    # Root is a tmpfs (impermanence); persistent state lives under /nix.
+    # Lives here (not in hasDisk) because the tmpfs root is an impermanence
+    # property, not a disk-layout one; it merges cleanly with a machine's
+    # generated hardware-configuration.nix, which defines the same values.
+    (lib.mkIf config.installconfig.impermanence.enable {
+      fileSystems."/" = {
+        device = "none";
+        fsType = "tmpfs";
+        options = [
+          "defaults"
+          "size=8G"
+          "mode=755"
+        ];
+      };
+    })
+  ];
 }

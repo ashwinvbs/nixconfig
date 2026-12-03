@@ -6,13 +6,6 @@
 
 {
   config = lib.mkIf config.installconfig.impermanence.enable ({
-    # File system defines
-    fileSystems."/".options = [
-      "defaults"
-      "size=8G"
-      "mode=755"
-    ];
-
     # Fix the file mode for /etc/machine-id.
     # Without this, impermanence sets the mode as 0644
     systemd.tmpfiles.rules = [
