@@ -21,7 +21,10 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 
 | Path | What it is / when you touch it |
 | --- | --- |
-| `default.nix` | Root module. Imports `./components` + declares `ashwin` via `installconfig.users`; applies host-specific overrides keyed on `networking.hostName`. |
+| `default.nix` | Root module. Only `imports = [ ./components ./hosts ]`. |
+| `hosts/default.nix` | Host aggregator: imports `./common.nix` plus one module per machine (`./nuc.nix`, `./rig.nix`, `./fw.nix`). **Register new host modules here.** |
+| `hosts/common.nix` | Shared slab applied to every host: `nixpkgs.config` (`allowUnfree`, `android_sdk.accept_license`), `nixpkgs.hostPlatform`, the `ashwin` user via `installconfig.users`, and the `authorizedKeys` list (user + initrd ssh). |
+| `hosts/<name>.nix` | Per-host module (`nuc.nix`, `rig.nix`, `fw.nix`): a `config = lib.mkIf (config.networking.hostName == "<name>") { … }` block holding that machine's `installconfig.*` toggles and host-specific services. Flake-era `installconfig.hardware.disk` settings are parked as comments until the eui ids are filled in. |
 | `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
@@ -38,19 +41,21 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 
 1. On an installed machine, `/etc/nixos/configuration.nix` does
    `builtins.fetchGit { url = ".../nixconfig.git"; ref = "main"; }` and imports it.
-2. That resolves to `default.nix`, which imports `components/` and declares users via `installconfig.users`.
+2. That resolves to `default.nix`, which imports `components/` + `hosts/`; `hosts/common.nix`
+   declares the `ashwin` user (via `installconfig.users`) and the shared `nixpkgs` slab, while
+   `hosts/<name>.nix` applies host-specific settings keyed on `networking.hostName`.
 3. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig.
 4. Host differences are selected by `networking.hostName` (see below); feature toggles
    come from `installconfig.*`.
 
-Known hostnames used in `default.nix`:
+Known hostnames (one `hosts/<name>.nix` module each):
 
 | `networking.hostName` | Applied config |
 | --- | --- |
-| `nuc` | `installconfig.hardware.gpu = [ "intel" ]` |
-| `rig` | `installconfig.hardware.gpu = [ "amd" ]` + `installconfig.workstationComponents` |
-| `fw` | `installconfig.hardware.gpu = [ "intel" ]` + `installconfig.workstationComponents` (Framework kernel params, `acpilight`) |
-| `testing` | Test host, defined in `components/test/testvm.nix` |
+| `nuc` | `installconfig.hardware.cpu = "intel"`, `gpu = [ "intel" ]`; `tailscale.provisionCert`, `code-server`, `nginx` |
+| `rig` | `installconfig.hardware.cpu = "amd"`, `gpu = [ "amd" ]` + `installconfig.workstationComponents`; `nixpkgs.config.rocmSupport`, `ollama`/`nginx`/`tailscale.provisionCert`, sleep/suspend targets disabled |
+| `fw` | `installconfig.hardware.cpu = "intel"`, `gpu = [ "intel" ]` + `installconfig.workstationComponents` (Framework kernel params + udev rule, `acpilight`) |
+| `testing` | Test host, defined in `components/test/testvm.nix` (not a `hosts/` module) |
 
 ## The component convention (important)
 
@@ -100,7 +105,8 @@ Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,
 and enum values like `intel`/`amd` in `installconfig.hardware.gpu`). Grouping is still split:
 GPU options live under `installconfig.hardware.*`, everything else is flat. Don't rename
-options without updating every call site — `default.nix`, `components/test/testvm.nix`,
+options without updating every call site — `hosts/common.nix`, `hosts/<name>.nix`,
+`components/test/testvm.nix`,
 and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).
 
 ## Common tasks
@@ -113,8 +119,10 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).
   shape above and add it to `components/packageconfig/default.nix`.
 - **Add hardware support:** create `components/hardware/<name>.nix` and add it to
   `components/hardware/default.nix`.
-- **Add a host:** add a `lib.mkIf (config.networking.hostName == "<name>") { ... }` block
-  in `default.nix`, and set `networking.hostName` in the generated `configuration.nix`.
+- **Add a host:** create `hosts/<name>.nix` with a
+  `lib.mkIf (config.networking.hostName == "<name>") { ... }` block, add it to the
+  `imports` list in `hosts/default.nix`, and set `networking.hostName` in the generated
+  `configuration.nix`.
 - **Add a custom command:** add a `pkgs.writeShellApplication` in
   `components/customcommands/default.nix` and include it in `environment.systemPackages`.
 
@@ -158,7 +166,7 @@ Deliberately untested (documented exceptions):
   prioritized over ssh-in-initrd.** Thus `initrd_ssh.nix` is only exercised by a host
   that actually enables initrd SSH (no current machine does).
 - **`!installconfig.workstationComponents` branches** (`autoupgrade.nix`) and the
-  `networking.hostName`-specific blocks in `default.nix` (`nuc`/`rig`/`fw`) cannot both be
+  `networking.hostName`-specific blocks in `hosts/*.nix` (`nuc`/`rig`/`fw`) cannot both be
   covered by a single test host, since `testvm.nix` pins `workstationComponents = true` and
   `hostName = "testing"`.
 
@@ -183,11 +191,11 @@ Maintenance commands available on configured hosts: `nixos-update`,
 - **Secrets** live in `/nix/secrets/` (on the persistent `/nix` volume — no
   persistence plumbing needed). Do not commit secrets or authoring SSH keys.
 - `nixpkgs.config.allowUnfree` and `android_sdk.accept_license` are set directly in
-  `default.nix` (not in a component) because they conflict with the test framework.
+  `hosts/common.nix` (not in a component) because they conflict with the test framework.
 
 ## Safety / do-not
 
-- Do not modify `authorizedKeys` or anything under `/nix/secrets`.
+- Do not modify `authorizedKeys` (in `hosts/common.nix`) or anything under `/nix/secrets`.
 - Treat `reboot-to-firmware`, `nixos-update`, and `nixos-upgrade-branch` as
   system-affecting: confirm before running them, and never run them as part of a
   change whose intent you have not verified.
