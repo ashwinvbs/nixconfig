@@ -25,6 +25,12 @@
     # Packages that are too old in the release branch (currently only goose-cli
     # on nuc). Exposed to host modules as `pkgsUnstable`.
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
+
+    # Declarative partitioning; also the installer's partitioning tool.
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -33,6 +39,7 @@
       nixpkgs-channel,
       impermanence,
       nixpkgs-unstable,
+      disko,
       ...
     }:
     let
@@ -63,6 +70,7 @@
             ./components
             ./hosts/common.nix
             ./hosts/${hostname}.nix
+            disko.nixosModules.disko
             impermanence.nixosModules.impermanence
             {
               networking.hostName = hostname;

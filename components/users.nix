@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 
@@ -66,6 +67,46 @@ let
       };
     }
   );
+
+  # Prompts for each user's password file, driven by installconfig.users.
+  # installer/setupnixos.sh builds and runs this after nixos-install; it also
+  # works on a running system (`setup-passwords /`).
+  setupPasswords = pkgs.writeShellApplication {
+    name = "setup-passwords";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.mkpasswd
+    ];
+    text = ''
+      root="''${1:-/mnt}"
+      secrets="$root/nix/secrets"
+      install -d -m 0700 "$secrets"
+    ''
+    + lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (name: user: ''
+        file="$secrets/${user.passprefix}_pass.txt"
+        if [ ! -e "$file" ]; then
+          while true; do
+            read -r -s -p "Password for ${name} (empty to skip): " pass || {
+              echo
+              echo "aborted" >&2
+              exit 1
+            }
+            echo
+            if [ -z "$pass" ]; then
+              break
+            fi
+            if [ "''${#pass}" -ge 5 ]; then
+              printf '%s' "$pass" | mkpasswd -s -m sha-512 > "$file"
+              chmod 0600 "$file"
+              break
+            fi
+            echo "Password must be at least 5 characters." >&2
+          done
+        fi
+      '') config.installconfig.users
+    );
+  };
 in
 {
   options.installconfig.users = mkOption {
@@ -93,5 +134,7 @@ in
     environment.persistence."/nix/state" = mkIf config.installconfig.impermanence.enable {
       users = lib.mapAttrs (_: user: user.persist) config.installconfig.users;
     };
+
+    system.build.setupPasswords = setupPasswords;
   };
 }

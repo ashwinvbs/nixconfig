@@ -1,16 +1,20 @@
-# Disk/partition configuration, shared by the physical hosts (nuc, rig, fw).
+# Disk configuration, shared by the physical hosts (nuc, rig, fw).
 #
-# Partition layout convention (enforced by installer/setupfs.ts on new
-# installs), referenced through /dev/disk/by-id/nvme-eui.<id>-partN:
-#   part1 = boot   (EFI system partition, vfat)
-#   part2 = swap   (randomly-encrypted swap, >= 4G)
-#   part3 = system (/nix; plain ext4, or LUKS container when systemluks)
+# Partitioning is declarative (disko). `disko.devices` below is the single
+# source of truth for the GPT layout, filesystems, swap and LUKS mapping, and
+# `disko.nixosModules.disko` (imported by `mkHost`) turns it into
+# `fileSystems` / `swapDevices` / `boot.initrd.luks.devices` — the mounts the
+# installed system and every rebuild use. The same config drives
+# `disko --mode destroy,format,mount` at install time.
 #
-# Everything here is gated on `installconfig.hardware.disk.id`, which must be
-# set for a flake-based install: the flake does not import a generated
-# hardware-configuration.nix, so this module is the only source of /boot, /nix
-# and swap. With `id` unset the system would come up with no boot or /nix
-# mount. Definitions are `mkDefault` so a machine-local module can override.
+#   part1 = boot   (EFI system partition, vfat, 1G)
+#   part2 = swap   (randomly-encrypted swap, 4G — fixed by design)
+#   part3 = /nix   (ext4, or a LUKS container named "nixsystem" when systemluks)
+#
+# `installconfig.hardware.disk.id` must be set for a flake-based install: there
+# is no generated hardware-configuration.nix, so this is the only source of the
+# boot and /nix mounts. With `id` unset nothing is declared and the assertion in
+# `hosts/common.nix` fails.
 {
   config,
   lib,
@@ -20,6 +24,9 @@
 let
   inherit (config.installconfig.hardware.disk) id systemluks;
   hasDisk = id != null && id != "";
+  # disko defaults partitions to /dev/disk/by-partlabel/disk-main-<name>. Pin
+  # them to the by-id paths instead: that is what the existing partitions use,
+  # and it survives a partlabel change.
   diskPart = n: "/dev/disk/by-id/nvme-eui.${id}-part${toString n}";
 in
 {
@@ -31,8 +38,7 @@ in
         Disk identifier under /dev/disk/by-id, without the "nvme-eui." prefix
         and the "-partN" suffix (e.g. "1917298036950001001b448b44ab2d31").
         Partitions are assumed to be numbered: part1 = boot, part2 = swap,
-        part3 = /nix. When null or empty, all partition config below is
-        disabled and hardware-configuration.nix remains authoritative.
+        part3 = /nix. When null or empty, no partition config is emitted.
       '';
     };
 
@@ -60,36 +66,64 @@ in
         }
       ];
 
-      fileSystems."/boot" = lib.mkDefault {
-        device = diskPart 1;
-        fsType = "vfat";
-        options = [
-          "fmask=0077"
-          "dmask=0077"
-        ];
+      disko.devices.disk.main = {
+        type = "disk";
+        device = "/dev/disk/by-id/nvme-eui.${id}";
+        content = {
+          type = "gpt";
+          partitions = {
+            boot = {
+              device = diskPart 1;
+              size = "1G";
+              type = "EF00";
+              content = {
+                type = "filesystem";
+                format = "vfat";
+                mountpoint = "/boot";
+                mountOptions = [
+                  "fmask=0077"
+                  "dmask=0077"
+                ];
+              };
+            };
+            swap = {
+              device = diskPart 2;
+              size = "4G";
+              type = "8200";
+              content = {
+                type = "swap";
+                randomEncryption = true;
+              };
+            };
+            nix = {
+              device = diskPart 3;
+              size = "100%";
+              type = if systemluks then "8309" else "8300";
+              content =
+                if systemluks then
+                  {
+                    type = "luks";
+                    name = "nixsystem";
+                    content = {
+                      type = "filesystem";
+                      format = "ext4";
+                      mountpoint = "/nix";
+                    };
+                  }
+                else
+                  {
+                    type = "filesystem";
+                    format = "ext4";
+                    mountpoint = "/nix";
+                  };
+            };
+          };
+        };
       };
-
-      fileSystems."/nix" = lib.mkDefault {
-        device = if systemluks then "/dev/mapper/nixsystem" else diskPart 3;
-        fsType = "ext4";
-      };
-
-      boot.initrd.luks.devices = lib.mkIf systemluks {
-        "nixsystem".device = lib.mkDefault (diskPart 3);
-      };
-
-      swapDevices = lib.mkDefault [
-        {
-          device = diskPart 2;
-          randomEncryption.enable = true;
-        }
-      ];
     })
 
-    # Root is a tmpfs (impermanence); persistent state lives under /nix.
-    # Lives here (not in hasDisk) because the tmpfs root is an impermanence
-    # property, not a disk-layout one; it merges cleanly with a machine's
-    # generated hardware-configuration.nix, which defines the same values.
+    # Root is a tmpfs (impermanence); persistent state lives under /nix. disko
+    # does not manage `/`, so it stays here.
     (lib.mkIf config.installconfig.impermanence.enable {
       fileSystems."/" = {
         device = "none";

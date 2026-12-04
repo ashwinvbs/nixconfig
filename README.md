@@ -14,40 +14,53 @@ file only covers user-facing install and maintenance.
 - A NixOS installer environment (for installs) — see `installer/`.
 - Network access during install and update: the flake is fetched from GitHub and
   its inputs (`flake.lock`) from their pinned URLs.
-- Deno, for `installer/setupfs.ts` (pinned via `deno.json` / `deno.lock`; the
-  installer image bundles it).
+- `disko` for partitioning — the installer image ships it.
 
 ## Installation
 
-1. Boot the installer image and prepare the filesystem:
-
-   ```sh
-   setupfs --disk /dev/<disk> --machine <hostname> [--swapsize <GiB>=4] [--encrypt|--no-encrypt]
-   ```
-
-   `setupfs` (the Deno script `installer/setupfs.ts`) partitions the disk in a
-   fixed, load-bearing order (part1 = boot, part2 = swap ≥ 4 GiB, part3 =
-   /nix — referenced by `components/hardware/disk.nix`) and seeds
-   `/nix/secrets/ashwin_pass.txt`. It does not write a configuration: boot and
-   disk layout come from `components/hardware/` (see `installconfig.hardware.disk.id`
-   in the host module).
-
-2. Install the system from the flake:
+1. Boot the installer image and run:
 
    ```sh
    setupnixos <hostname>
    ```
 
-   This runs `nixos-install --no-root-passwd --flake
-   github:ashwinvbs/nixconfig#<hostname>`. The host must declare its disk layout
-   (`installconfig.hardware.disk.id`); the flake does not import a generated
-   `hardware-configuration.nix`; `hosts/common.nix` asserts `/boot` and `/nix`
-   are present, so evaluation fails loudly instead of installing an unbootable
-   system.
+   (The same flow is `installer/setupnixos.sh`, runnable on any machine with Nix
+   — its `nix-shell` shebang pulls `disko`, `nixos-install-tools` and `mkpasswd`
+   from a pinned nixpkgs, so nothing needs to be installed first:
+   `chmod +x setupnixos.sh && sudo ./setupnixos.sh <hostname>`.)
+
+   One shot:
+
+   - `disko --mode destroy,format,mount --flake
+     github:ashwinvbs/nixconfig#<hostname>` partitions and mounts. The layout is
+     declarative (`components/hardware/disk.nix`), keyed by
+     `installconfig.hardware.disk.{id,systemluks}` in the host module:
+     part1 = boot (EFI, 1 GiB), part2 = swap (4 GiB, randomly encrypted),
+     part3 = /nix (ext4, or LUKS when `systemluks`). disko prompts for the LUKS
+     passphrase when formatting.
+   - `nixos-install --no-root-passwd --no-channel-copy --flake …#<hostname>`
+     installs the system. The host must declare its disk layout
+     (`installconfig.hardware.disk.id`); the flake does not import a generated
+     `hardware-configuration.nix`, and `hosts/common.nix` asserts `/boot` and
+     `/nix`, so evaluation fails loudly instead of installing an unbootable
+     system.
+   - It then runs the generated `system.build.setupPasswords`, which prompts
+     once per `installconfig.users` entry and writes
+     `/nix/secrets/<passprefix>_pass.txt` (empty input skips that user). This is
+     safe after the install because `nixos-install` does not run the target's
+     activation; the files only have to exist before the first boot.
+
+2. After the first boot, check that the random-encrypted swap came up:
+
+   ```sh
+   swapon --show
+   ```
+
+   The swap partition is formatted during install but not activated there.
 
 3. Add additional user passwords with
    `mkpasswd -m sha-512 > /nix/secrets/<passprefix>_pass.txt` (see
-   `components/users.nix`; `ashwin` is seeded by `setupfs`).
+   `components/users.nix`; `ashwin` is seeded by `setupnixos`).
 
 `/etc/nixos` is not used and not persisted: the configuration lives entirely in
 this repo. NixOS recreates `/etc/nixos` as an empty directory on every boot

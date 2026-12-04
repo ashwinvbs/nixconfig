@@ -17,6 +17,15 @@ let
       sha256 = impermanence.narHash;
     }
     + "/nixos.nix";
+  # components/hardware/disk.nix defines `disko.devices`; the module has to be
+  # in the evaluation even when no disk is configured (as in this VM).
+  disko = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes.disko.locked;
+  diskoModule =
+    builtins.fetchTarball {
+      url = "https://github.com/${disko.owner}/${disko.repo}/archive/${disko.rev}.tar.gz";
+      sha256 = disko.narHash;
+    }
+    + "/module.nix";
 in
 {
   # Test-side copy of flake.nix's `flakeRef` (the harness has no flake in scope;
@@ -31,6 +40,7 @@ in
   imports = [
     ../../components
     impermanenceModule
+    diskoModule
   ];
 
   services.displayManager.autoLogin = {
