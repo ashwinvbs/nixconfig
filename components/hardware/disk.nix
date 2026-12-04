@@ -6,12 +6,11 @@
 #   part2 = swap   (randomly-encrypted swap, >= 4G)
 #   part3 = system (/nix; plain ext4, or LUKS container when systemluks)
 #
-# Everything here is gated on `installconfig.hardware.disk.id`: when unset
-# (the default) this module contributes nothing and the machine's own
-# hardware-configuration.nix stays authoritative — so the current
-# fetchGit/default.nix path is unaffected. Definitions are `mkDefault` so
-# that where both are present (e.g. mid-migration), the machine's
-# hardware-configuration.nix wins wherever it defines.
+# Everything here is gated on `installconfig.hardware.disk.id`, which must be
+# set for a flake-based install: the flake does not import a generated
+# hardware-configuration.nix, so this module is the only source of /boot, /nix
+# and swap. With `id` unset the system would come up with no boot or /nix
+# mount. Definitions are `mkDefault` so a machine-local module can override.
 {
   config,
   lib,

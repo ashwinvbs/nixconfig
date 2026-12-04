@@ -10,10 +10,9 @@ let
 in
 {
   config = {
-    # TODO: Figure our how to move this to components.
-    # For now keep here as this conflicts with test framework.
-    # (Same for nixpkgs.hostPlatform: the test harness supplies pkgs to
-    # nodes, making these read-only there.)
+    # Only real hosts import this module (mkHost). A runNixOSTest node must not:
+    # the harness supplies its own `pkgs`, which makes the nixpkgs.* options
+    # read-only there.
     nixpkgs = {
       config = {
         allowUnfree = true;
@@ -21,6 +20,21 @@ in
       };
       hostPlatform = lib.mkDefault "x86_64-linux";
     };
+
+    # The flake does not import a generated hardware-configuration.nix, so a
+    # host with no declared disk layout cannot be installed or booted. Assert
+    # the property (not the option) so any source of /boot and /nix satisfies it.
+    assertions = [
+      {
+        assertion = config.fileSystems ? "/boot" && config.fileSystems ? "/nix";
+        message = ''
+          Host '${config.networking.hostName}' declares no /boot and /nix filesystem.
+          Set installconfig.hardware.disk.id in hosts/${config.networking.hostName}.nix
+          (see components/hardware/disk.nix); without it the system cannot be
+          installed or booted.
+        '';
+      }
+    ];
 
     installconfig.users.ashwin = {
       fullname = "Ashwin Balasubramaniyan";

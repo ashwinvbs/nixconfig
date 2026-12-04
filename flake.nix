@@ -1,16 +1,79 @@
 {
-  description = "nixos configuration";
+  description = "Ashwin's NixOS configuration";
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    # Single nixpkgs pin for hosts and tests, on the release branch the
+    # machines run.
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
+
+    # programs.sqlite (the command-not-found database) is produced by Hydra and
+    # ships only in the channel tarball, never in the nixpkgs git tree. Pinned
+    # to the same release as nixpkgs.
+    nixpkgs-channel = {
+      url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
+      flake = false;
+    };
+
+    # Persistence module, imported by mkHost. The test harness has no flake in
+    # scope and derives the same pin from flake.lock in
+    # components/test/testvm.nix.
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Packages that are too old in the release branch (currently only goose-cli
+    # on nuc). Exposed to host modules as `pkgsUnstable`.
+    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
   };
 
   outputs =
-    { self, nixpkgs, ... }:
+    {
+      nixpkgs,
+      nixpkgs-channel,
+      impermanence,
+      nixpkgs-unstable,
+      ...
+    }:
     let
-      pkgs = import nixpkgs { system = "x86_64-linux"; };
+      inherit (nixpkgs) lib;
+
+      # This repository, as a flake reference. Used by autoUpgrade and the
+      # nixos-update command; handed to modules via specialArgs.
+      flakeRef = "github:ashwinvbs/nixconfig";
+
+      # One module per host in hosts/; mkHost imports only the matching one.
+      hostnames = [
+        "nuc"
+        "rig"
+        "fw"
+      ];
+
+      # A host is the shared module tree plus common.nix plus its own host
+      # module. The inline module pins the host name and the command-not-found
+      # database (which comes from the nixpkgs-channel input).
+      mkHost =
+        hostname:
+        lib.nixosSystem {
+          specialArgs = {
+            inherit flakeRef;
+            pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
+          };
+          modules = [
+            ./components
+            ./hosts/common.nix
+            ./hosts/${hostname}.nix
+            impermanence.nixosModules.impermanence
+            {
+              networking.hostName = hostname;
+              programs.command-not-found.dbPath = nixpkgs-channel + "/nixos/programs.sqlite";
+            }
+          ];
+        };
     in
     {
-      formatter.x86_64-linux = pkgs.nixfmt-tree;
+      formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt-tree;
+
+      nixosConfigurations = lib.genAttrs hostnames mkHost;
     };
 }

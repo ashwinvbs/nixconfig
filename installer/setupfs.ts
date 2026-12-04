@@ -155,9 +155,6 @@ async function post_disk_ready(userpass: string, hostname: string) {
     await Deno.mkdir("/mnt/nix/secrets", { recursive: true });
     await Deno.chmod("/mnt/nix/secrets", 0o0700);
 
-    // Need this to sidestep impermanence
-    await Deno.symlink("../nix/state/etc/nixos", "/mnt/etc/nixos");
-
     // Need this so we can have absolute paths for secrets
     await Deno.symlink("../mnt/nix/secrets", "/nix/secrets");
 
@@ -165,30 +162,8 @@ async function post_disk_ready(userpass: string, hostname: string) {
         .stdinText(userpass)
         .stdout($.path("/mnt/nix/secrets/ashwin_pass.txt"));
 
-    await $`nixos-generate-config --root /mnt`;
-
-    const default_configuration = `
-{ ... }:
-let
-nixconfig = builtins.fetchGit {
-  url = "https://github.com/ashwinvbs/nixconfig.git";
-  ref = "main";
-};
-in
-{
-imports =
-  [
-    ./hardware-configuration.nix
-    "\${nixconfig}"
-  ];
-  networking.hostName = "${hostname}";
-  # Add users like: installconfig.users.user = { fullname = "User user"; persist = { directories = [ "." ]; }; };
-}
-`;
-
-    await Deno.writeTextFile(
-        "/mnt/etc/nixos/configuration.nix",
-        default_configuration,
+    console.log(
+        `\nFilesystem ready. Next: \`setupnixos ${hostname}\` to install from the flake.`,
     );
 }
 
@@ -250,7 +225,7 @@ const throbber = start_throbber();
 await prepare_fake_root();
 
 // Partition numbering is load-bearing: sgdisk assigns part numbers in
-// creation order, and hosts/hardware-common.nix refers to them as
+// creation order, and components/hardware/disk.nix refers to them as
 // part1 = boot, part2 = swap, part3 = system (/nix). Keep this order.
 await partition_disks(disk, [
     {

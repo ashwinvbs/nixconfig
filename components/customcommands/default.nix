@@ -1,27 +1,20 @@
 {
   config,
+  flakeRef,
   pkgs,
   ...
 }:
 let
-  # Upgrade scripts
+  # Upgrade script. The system is defined by flake.nix; --refresh re-resolves
+  # the flake inputs (nixpkgs + the channel tarball) to their current revs.
   nixos-update = pkgs.writeShellApplication {
     name = "nixos-update";
-    runtimeInputs = [ pkgs.nixos-rebuild ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.nixos-rebuild
+    ];
     text = ''
-      nixos-rebuild boot --upgrade --option tarball-ttl 10
-    '';
-  };
-
-  nixos-upgrade-branch = pkgs.writeShellApplication {
-    name = "nixos-upgrade-branch";
-    runtimeInputs = [ pkgs.nix ];
-    text = ''
-      if [ -z "''${1:-}" ]; then
-        echo "Error: Please specify a channel release (e.g., 24.11 or unstable)" >&2
-        exit 1
-      fi
-      nix-channel --add "https://channels.nixos.org/nixos-$1" nixos
+      exec nixos-rebuild boot --refresh --flake "${flakeRef}#$(uname -n)"
     '';
   };
 
@@ -97,7 +90,6 @@ in
 {
   config.environment.systemPackages = with pkgs; [
     nixos-update
-    nixos-upgrade-branch
     debug-kernel-interrupts
     fw-setchargelimit
     reboot-to-firmware

@@ -17,7 +17,6 @@
       ({
         hideMounts = true;
         directories = [
-          "/etc/nixos"
           "/var/lib/nixos"
         ];
         files = [ "/etc/machine-id" ];

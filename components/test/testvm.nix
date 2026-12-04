@@ -4,8 +4,34 @@
 
 { lib, ... }:
 
+let
+  # Hosts get the impermanence module from flake.nix's mkHost. The test harness
+  # is a plain `nix-build` with no flake in scope, so derive the *same* pin from
+  # flake.lock: the locked `github` rev is archive-fetchable, and the narHash is
+  # exactly the unpacked-tree hash `fetchTarball` wants. Single source of truth —
+  # `nix flake update impermanence` moves both hosts and tests.
+  impermanence = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes.impermanence.locked;
+  impermanenceModule =
+    builtins.fetchTarball {
+      url = "https://github.com/${impermanence.owner}/${impermanence.repo}/archive/${impermanence.rev}.tar.gz";
+      sha256 = impermanence.narHash;
+    }
+    + "/nixos.nix";
+in
 {
-  imports = [ ../default.nix ];
+  # Test-side copy of flake.nix's `flakeRef` (the harness has no flake in scope;
+  # components/packageconfig/autoupgrade.nix and customcommands/ take it as a
+  # module argument).
+  _module.args.flakeRef = "github:ashwinvbs/nixconfig";
+
+  # A synthetic "testing" host: components/ plus the external modules it relies
+  # on. Importing ../../hosts would add hosts/common.nix (the ashwin user, and
+  # nixpkgs.* settings that are read-only under runNixOSTest) and shift testuser
+  # off uid 1000.
+  imports = [
+    ../../components
+    impermanenceModule
+  ];
 
   services.displayManager.autoLogin = {
     enable = true;

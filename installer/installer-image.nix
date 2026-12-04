@@ -25,7 +25,19 @@ let
     cd "$workdir"
     exec ${pkgs.deno}/bin/deno run --allow-all setupfs.ts "$@"
   '';
-  setupnixos-script = pkgs.writeShellScriptBin "setupnixos" "nixos-install --no-root-passwd --option tarball-ttl 0";
+  setupnixos-script = pkgs.writeShellScriptBin "setupnixos" ''
+    set -euo pipefail
+
+    host="''${1:-}"
+    if [ -z "$host" ]; then
+      echo "Usage: setupnixos <host>    # e.g. setupnixos nuc" >&2
+      echo "The flake must be reachable from the installer." >&2
+      exit 1
+    fi
+
+    exec nixos-install --no-root-passwd --option tarball-ttl 0 \
+      --flake "github:ashwinvbs/nixconfig#$host"
+  '';
 in
 {
   imports = [

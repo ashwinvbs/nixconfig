@@ -21,32 +21,37 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 
 | Path | What it is / when you touch it |
 | --- | --- |
-| `default.nix` | Root module. Only `imports = [ ./components ./hosts ]`. |
-| `hosts/default.nix` | Host aggregator: imports `./common.nix` plus one module per machine (`./nuc.nix`, `./rig.nix`, `./fw.nix`). **Register new host modules here.** |
-| `hosts/common.nix` | Shared slab applied to every host: `nixpkgs.config` (`allowUnfree`, `android_sdk.accept_license`), `nixpkgs.hostPlatform`, the `ashwin` user via `installconfig.users`, and the `authorizedKeys` list (user + initrd ssh). |
-| `hosts/<name>.nix` | Per-host module (`nuc.nix`, `rig.nix`, `fw.nix`): a `config = lib.mkIf (config.networking.hostName == "<name>") { … }` block holding that machine's `installconfig.*` toggles and host-specific services. Flake-era `installconfig.hardware.disk` settings are parked as comments until the eui ids are filled in. |
+| `hosts/common.nix` | Shared slab, imported by **`flake.nix`'s `mkHost`** (not by the host modules): `nixpkgs.config` (`allowUnfree`, `android_sdk.accept_license`), `nixpkgs.hostPlatform`, the `ashwin` user via `installconfig.users`, the `authorizedKeys` list (user + initrd ssh), and the `/boot` + `/nix` assertion. |
+| `hosts/<name>.nix` | Per-host module (`nuc.nix`, `rig.nix`, `fw.nix`): that machine's `installconfig.*` toggles (including `hardware.disk.id`) and host-specific services. Plain config — no `mkIf (networking.hostName == …)` guard, because `mkHost` imports only the matching host module. |
 | `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
 | `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk/partition config (`disk.nix`), `fwupd`, `fstrim`, host-platform config (`hostplatform.nix`: EFI boot, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
 | `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
-| `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `nixos-upgrade-branch`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
-| `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `testvm.nix` (a full test host config). |
+| `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
+| `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence module from `flake.lock` (see below). |
 | `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
-| `installer/` | `installer-image.nix` builds the install ISO; `setupfs.ts` (Deno) is the filesystem setup script (fixed partition layout: part1 boot, part2 swap ≥4G, part3 /nix — numbering referenced by `components/hardware/disk.nix`). |
+| `installer/` | `installer-image.nix` builds the install ISO and the `setupfs`/`setupnixos` helpers; `setupfs.ts` (Deno) partitions the disk (part1 boot, part2 swap ≥4G, part3 /nix — numbering referenced by `components/hardware/disk.nix`) and seeds secrets; `setupnixos <host>` runs `nixos-install --flake github:ashwinvbs/nixconfig#<host>`. |
 | `embedded/raspi4/`, `embedded/pinephone/` | Standalone flakes for SBC targets. |
-| `flake.nix` | Provides only a `formatter` (`nixfmt-tree`). **No `nixosConfigurations` output.** |
+| `flake.nix` | The single entry point. Defines the `flakeRef` constant (`github:ashwinvbs/nixconfig`), handed to modules via `specialArgs`. `nixosConfigurations.{nuc,rig,fw}` built by `mkHost` = `[ ./components ./hosts/common.nix ./hosts/<host>.nix impermanence.nixosModules.impermanence { … } ]`, where the inline module pins `networking.hostName` and `programs.command-not-found.dbPath`. Plus the `formatter` (`nixfmt-tree`). Inputs: nixpkgs `nixos-26.11` (pinned, `flake.lock` committed), `impermanence` (imported by `mkHost`; `inputs.nixpkgs.follows = "nixpkgs"`), `nixpkgs-channel` (`flake = false`, supplies only `programs.sqlite`, which does not exist in the nixpkgs git tree), and `nixpkgs-unstable` (exposed to host modules as `pkgsUnstable`, currently only for nuc's `goose-cli`). |
 
 ## How a host is assembled
 
-1. On an installed machine, `/etc/nixos/configuration.nix` does
-   `builtins.fetchGit { url = ".../nixconfig.git"; ref = "main"; }` and imports it.
-2. That resolves to `default.nix`, which imports `components/` + `hosts/`; `hosts/common.nix`
-   declares the `ashwin` user (via `installconfig.users`) and the shared `nixpkgs` slab, while
-   `hosts/<name>.nix` applies host-specific settings keyed on `networking.hostName`.
-3. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig.
-4. Host differences are selected by `networking.hostName` (see below); feature toggles
-   come from `installconfig.*`.
+1. `nixos-rebuild --flake …#<host>` (or `nixos-install --flake …#<host>`) evaluates
+   `nixosConfigurations.<host>` = `mkHost` in `flake.nix`, which is the module list
+   `[ ./components ./hosts { networking.hostName = <host>; … } ]`.
+2. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig;
+   `hosts/common.nix` (imported by `mkHost`) holds the shared `nixpkgs` slab, the
+   `ashwin` user, the `authorizedKeys`, and the `/boot` + `/nix` assertion.
+3. `hosts/<name>.nix` is imported **only** for that host, so it needs no
+   `networking.hostName` guard; feature toggles come from `installconfig.*`.
+4. `mkHost`'s inline module also pins `nixpkgs.config` (`allowUnfree`,
+   `android_sdk.accept_license`) and `programs.command-not-found.dbPath`. It is
+   **real-hosts-only** on purpose: `runNixOSTest` supplies its own `pkgs` to nodes, which
+   makes the `nixpkgs.*` options read-only.
+
+`hostnames` in `flake.nix` is the list of hosts that exist; a new `hosts/<name>.nix` that is
+not added there is simply never evaluated.
 
 Known hostnames (one `hosts/<name>.nix` module each):
 
@@ -119,10 +124,12 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).
   shape above and add it to `components/packageconfig/default.nix`.
 - **Add hardware support:** create `components/hardware/<name>.nix` and add it to
   `components/hardware/default.nix`.
-- **Add a host:** create `hosts/<name>.nix` with a
-  `lib.mkIf (config.networking.hostName == "<name>") { ... }` block, add it to the
-  `imports` list in `hosts/default.nix`, and set `networking.hostName` in the generated
-  `configuration.nix`.
+- **Add a host:** create `hosts/<name>.nix` (plain config, no guard, no `common.nix`
+  import — `mkHost` supplies it), add `<name>` to the `hostnames` list in `flake.nix`, and
+  set `installconfig.hardware.disk.id` in the host module — `components/hardware/disk.nix`
+  is the only source of `/boot`, `/nix` and swap, and `hosts/common.nix` asserts it.
+- **Bump nixpkgs:** `nix flake update` (bumps `nixpkgs` and `nixpkgs-channel` together —
+  they must stay on the same rev), then `nix fmt` and the test harnesses.
 - **Add a custom command:** add a `pkgs.writeShellApplication` in
   `components/customcommands/default.nix` and include it in `environment.systemPackages`.
 
@@ -145,6 +152,7 @@ before the change is considered complete.
 | Sanity Test | `nix-build ./components/test/test_sanity.nix` | `runNixOSTest`; expects `google-chrome-stable`. Pins nixpkgs `nixos-26.11`. |
 | Impermanence Test | `nix-build ./components/test/test_impermanence.nix` | `runNixOSTest`; two nodes (impermanence on vs off); asserts owner/group/mode of every persisted directory match. On the reference node each directory must be created by its owning service/client app (`mkdir` forbidden). Pins nixpkgs `nixos-26.11`. |
 | Base VM for test | `nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.11 -I nixos-config=./components/test/testvm.nix` | Boots the full config with all `installconfig.*` toggles on (see the coverage contract below). |
+| Build a host (flake) | `nix build .#nixosConfigurations.<host>.config.system.build.toplevel` | Evaluates the same modules with `networking.hostName` pinned; does not touch the running system. |
 | Installer ISO | `nix-build '<nixpkgs/nixos>' -A config.system.build.isoImage -I nixos-config=installer/installer-image.nix` | Produces the install medium. |
 | Embedded images | `nix build ./embedded/raspi4` (and `./embedded/pinephone`) | Independent flakes; `pinephone` also exposes a `nix run ./embedded/pinephone#vm` app. |
 
@@ -171,34 +179,50 @@ Deliberately untested (documented exceptions):
   `hostName = "testing"`.
 
 Maintenance commands available on configured hosts: `nixos-update`,
-`nixos-upgrade-branch <version>`, `reboot-to-firmware`, `ssh-forward`, `ssh-keepalive`,
-`debug-kernel-interrupts`, `fw-setchargelimit`.
+`reboot-to-firmware`, `ssh-forward`, `ssh-keepalive`, `debug-kernel-interrupts`,
+`test-nixconfig`, `fw-setchargelimit`.
 
 ## Gotchas
 
-- **No flake for the system.** The root `flake.nix` only ships a formatter. There is no
-  `nixosConfigurations`, so `nixos-rebuild switch --flake .#host` is not the workflow;
-  hosts consume this repo via `builtins.fetchGit` from a generated `configuration.nix`.
-- **Channels, not lockfiles, drive hosts.** Test/embedded targets pin specific nixpkgs
-  releases (e.g. `nixos-26.11`), while host updates flow through channels +
-  `system.autoUpgrade`.
+- **The flake is the only path.** The old `builtins.fetchGit` + generated
+  `/etc/nixos/configuration.nix` path was removed with the root `default.nix`. A machine
+  still on that path must be switched over once with
+  `nixos-rebuild switch --flake github:ashwinvbs/nixconfig#<host>`; until then its
+  `autoUpgrade` fails with a hard eval error and it stays on its current generation.
+- **External modules come from flake inputs.** `flake.nix`'s `mkHost` imports
+  `inputs.impermanence.nixosModules.impermanence`; `components/` does **not** import it,
+  even though it uses `environment.persistence` (see the note in
+  `components/packageconfig/default.nix`). The test harness (a plain `nix-build`, no flake
+  in scope) derives the *same* pin from `flake.lock` in `components/test/testvm.nix`
+  (`fetchTarball` of the locked rev, content-addressed by `narHash`), so there is no
+  duplicate rev/hash to maintain. Add new external modules the same way — never a bare
+  unpinned `builtins.fetchTarball` inside `components/` for host config.
+- **Lockfile, not channels, drives hosts.** `system.autoUpgrade.flake` runs
+  `nixos-rebuild … --refresh --flake github:ashwinvbs/nixconfig#<host>` daily, so hosts
+  follow the default branch and a refreshed `flake.lock`. Tests and embedded targets pin
+  their own nixpkgs (`fetchTarball` `nixos-26.11` / their own flakes) and are unaffected
+  by the root `flake.lock`.
+- **`nixpkgs.config`/`hostPlatform` live in `hosts/common.nix`**, so they apply to every
+  real host. A `runNixOSTest` node must not import that module: the harness supplies its
+  own `pkgs`, which makes the `nixpkgs.*` options read-only (`testvm.nix` imports
+  `components/` only for this reason).
 - **`users.mutableUsers = false`** (`base.nix`). User passwords come from
   `/nix/secrets/<passprefix>_pass.txt` (see `components/users.nix`); interactive
   `passwd` changes will not persist.
 - **Impermanence.** Root is a tmpfs (`size=8G`) when `installconfig.impermanence.enable`
   is set; persistent state lives under `/nix/state`. Anything that must survive a reboot
   (service state dirs, user files) must be added to `environment.persistence."/nix/state"`.
+  `/etc/nixos` is deliberately **not** persisted — the flake is the only source of truth,
+  and NixOS recreates the directory empty on every boot.
 - **Secrets** live in `/nix/secrets/` (on the persistent `/nix` volume — no
   persistence plumbing needed). Do not commit secrets or authoring SSH keys.
-- `nixpkgs.config.allowUnfree` and `android_sdk.accept_license` are set directly in
-  `hosts/common.nix` (not in a component) because they conflict with the test framework.
 
 ## Safety / do-not
 
 - Do not modify `authorizedKeys` (in `hosts/common.nix`) or anything under `/nix/secrets`.
-- Treat `reboot-to-firmware`, `nixos-update`, and `nixos-upgrade-branch` as
+- Treat `reboot-to-firmware` and `nixos-update` as
   system-affecting: confirm before running them, and never run them as part of a
   change whose intent you have not verified.
 - Prefer changing the source here and rebuilding over editing live system files.
-- Keep `.gitignore` files (`components/test/`, `embedded/`) in mind; build artifacts
-  (`result`, `*.qcow2`) should not be committed.
+- Keep `.gitignore` in mind; build artifacts (`result`, `*.qcow2`) should not be
+  committed. `flake.lock` **is** committed.
