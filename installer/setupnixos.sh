@@ -35,7 +35,7 @@ nixos-install --no-root-passwd --no-channel-copy \
 # 3. Secrets (post-install), generated from the flake's installconfig.users:
 #    one prompt per user, empty input skips that user.
 passwords=$(nix --extra-experimental-features 'nix-command flakes' \
-  build --no-link --print-out-paths "$flake#$host.config.system.build.setupPasswords")
+  build --no-link --print-out-paths "$flake#nixosConfigurations.$host.config.system.build.setupPasswords")
 "$passwords/bin/setup-passwords" /mnt
 
 echo
