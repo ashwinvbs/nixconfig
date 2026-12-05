@@ -36,8 +36,8 @@ file only covers user-facing install and maintenance.
      declarative (`components/hardware/disk.nix`), keyed by
      `installconfig.hardware.disk.{id,systemluks}` in the host module:
      part1 = boot (EFI, 2 GiB), part2 = swap (4 GiB, randomly encrypted),
-     part3 = /nix (ext4, or LUKS when `systemluks`). disko prompts for the LUKS
-     passphrase when formatting.
+     part3 = /nix (LUKS by default; `systemluks = false` gives a plain ext4
+     filesystem instead). disko prompts for the LUKS passphrase when formatting.
    - `sbctl create-keys` generates the Secure Boot signing keys inside the
      target. They are needed before `nixos-install`, which runs the bootloader
      installer chrooted and `lzbt` refuses to install unsigned artifacts. They

@@ -5,10 +5,7 @@
     hardware = {
       cpu = "intel";
       gpu = [ "intel" ];
-      disk = {
-        id = "e8238fa6bf530001001b448b41b77262";
-        systemluks = true;
-      };
+      disk.id = "e8238fa6bf530001001b448b41b77262";
     };
     workstationComponents = true;
     enableVirtualCamera = true;

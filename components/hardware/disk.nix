@@ -9,7 +9,8 @@
 #
 #   part1 = boot   (EFI system partition, vfat, 2G)
 #   part2 = swap   (randomly-encrypted swap, 4G — fixed by design)
-#   part3 = /nix   (ext4, or a LUKS container named "nixsystem" when systemluks)
+#   part3 = /nix   (LUKS container named "nixsystem"; plain ext4 only when
+#                   systemluks is set to false)
 #
 # `installconfig.hardware.disk.id` must be set for a flake-based install: there
 # is no generated hardware-configuration.nix, so this is the only source of the
@@ -44,11 +45,11 @@ in
 
     systemluks = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
         Whether part3 is a LUKS container (opened at boot as "nixsystem",
-        /nix mounted from /dev/mapper/nixsystem) instead of a plain ext4
-        filesystem.
+        /nix mounted from /dev/mapper/nixsystem). Set to false to format it as
+        a plain ext4 filesystem instead.
       '';
     };
   };

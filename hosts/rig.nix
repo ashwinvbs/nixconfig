@@ -5,10 +5,7 @@
     hardware = {
       cpu = "amd";
       gpu = [ "amd" ];
-      disk = {
-        id = "7cef40813a30008d";
-        systemluks = true;
-      };
+      disk.id = "7cef40813a30008d";
     };
     workstationComponents = true;
   };

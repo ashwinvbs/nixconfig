@@ -104,7 +104,7 @@ Rules and conventions:
 | `installconfig.enableVirtualCamera` | `components/packageconfig/virtual_camera.nix` |
 | `installconfig.users` | `components/users.nix` |
 | `installconfig.hardware.disk.id` | `components/hardware/disk.nix` |
-| `installconfig.hardware.disk.systemluks` | `components/hardware/disk.nix` |
+| `installconfig.hardware.disk.systemluks` | `components/hardware/disk.nix` (default `true`) |
 
 Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,
