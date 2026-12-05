@@ -28,8 +28,8 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
 | `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk + partitioning (`disk.nix`: the `installconfig.hardware.disk.{id,systemluks}` options, the disko GPT/filesystems/swap/LUKS config, and the impermanence tmpfs root; disko generates `fileSystems`/`swapDevices`/`boot.initrd.luks.devices`), `fwupd`, `fstrim`, the Secure Boot boot path (`lanzaboote.nix`: lanzaboote installed through `boot.loader.external`, one signed UKI per generation, boot menu editor off, `configurationLimit = 10`, `pkiBundle = /var/lib/sbctl`, plus the `/var/lib/sbctl`/`/var/lib/systemd` persistence), host-platform config (`hostplatform.nix`: EFI variable access, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
 | `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
-| `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
-| `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence, disko and lanzaboote modules from `flake.lock` (see below). lzbt is not in nixpkgs, so the VM stubs `boot.lanzaboote.package`: qemu boots with `-kernel` and never runs the install hook. |
+| `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `setup-autounlock`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
+| `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `test_tpm_unlock.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence, disko and lanzaboote modules from `flake.lock` (see below). lzbt is not in nixpkgs, so the VM stubs `boot.lanzaboote.package`: qemu boots with `-kernel` and never runs the install hook. |
 | `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
 | `installer/` | `installer-image.nix` builds the install ISO and the one-shot `setupnixos <host>` helper: `disko --mode destroy,format,mount --flake github:ashwinvbs/nixconfig#<host>` (layout from `components/hardware/disk.nix`; LUKS passphrase prompted by disko) → `sbctl create-keys` in the target (lzbt refuses unsigned artifacts, and `nixos-install` runs the bootloader hook chrooted), copied to `/nix/state/var/lib/sbctl` because `/` is a tmpfs at boot → `nixos-install --no-root-passwd --no-channel-copy --flake …#<host>` → runs the generated `system.build.setupPasswords` (from `components/users.nix`; one prompt per `installconfig.users` entry, empty input skips). The script body lives in `installer/setupnixos.sh` (wired up by `installer-image.nix`). |
 | `embedded/raspi4/`, `embedded/pinephone/` | Standalone flakes for SBC targets. |
@@ -40,12 +40,12 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 1. `nixos-rebuild --flake …#<host>` (or `nixos-install --flake …#<host>`) evaluates
    `nixosConfigurations.<host>` = `mkHost` in `flake.nix`, which is the module list
    `[ ./components ./hosts { networking.hostName = <host>; … } ]`.
-2. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig;
+1. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig;
    `hosts/common.nix` (imported by `mkHost`) holds the shared `nixpkgs` slab, the
    `ashwin` user, the `authorizedKeys`, and the `/boot` + `/nix` assertion.
-3. `hosts/<name>.nix` is imported **only** for that host, so it needs no
+1. `hosts/<name>.nix` is imported **only** for that host, so it needs no
    `networking.hostName` guard; feature toggles come from `installconfig.*`.
-4. `mkHost`'s inline module also pins `nixpkgs.config` (`allowUnfree`,
+1. `mkHost`'s inline module also pins `nixpkgs.config` (`allowUnfree`,
    `android_sdk.accept_license`) and `programs.command-not-found.dbPath`. It is
    **real-hosts-only** on purpose: `runNixOSTest` supplies its own `pkgs` to nodes, which
    makes the `nixpkgs.*` options read-only.
@@ -150,6 +150,7 @@ before the change is considered complete.
 | Format | `nix fmt` | `nixfmt-tree` from `flake.nix`. |
 | Quick VM | `test-nixconfig [path]` | Builds and runs a throwaway VM from a config file or a dir containing `default.nix` (defaults to `.`). |
 | Sanity Test | `nix-build ./components/test/test_sanity.nix` | `runNixOSTest`; expects `google-chrome-stable`. Pins nixpkgs `nixos-26.11`. |
+| TPM auto-unlock | `nix-build ./components/test/test_tpm_unlock.nix` | `runNixOSTest` with `virtualisation.tpm.enable` (swtpm). Runs `components/customcommands/setup_autounlock.sh` against a loopback LUKS volume: one token enrolled, passphrase slot untouched, re-sealing idempotent, `--dry-run` inert, wipe removes the token, bad passphrase rejected before the header is touched. It does **not** assert that the TPM actually unseals (swtpm's policy-session handling is unreliable under qemu) — confirm that on hardware at first boot |
 | Impermanence Test | `nix-build ./components/test/test_impermanence.nix` | `runNixOSTest`; two nodes (impermanence on vs off); asserts owner/group/mode of every persisted directory match. On the reference node each directory must be created by its owning service/client app (`mkdir` forbidden). Pins nixpkgs `nixos-26.11`. |
 | Base VM for test | `nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.11 -I nixos-config=./components/test/testvm.nix` | Boots the full config with all `installconfig.*` toggles on (see the coverage contract below). |
 | Build a host (flake) | `nix build .#nixosConfigurations.<host>.config.system.build.toplevel` | Evaluates the same modules with `networking.hostName` pinned; does not touch the running system. |

@@ -25,9 +25,22 @@
       # cmdline is otherwise editable before the TPM measures it.
       settings.editor = false;
 
-      # One UKI per generation is ~65 MB (kernel + initrd); an unbounded menu
-      # would eventually fill the ESP.
-      configurationLimit = 10;
+      # One UKI per generation is ~65 MB (kernel + initrd). pcrlock caps this at
+      # 4 generations, which is the reason for the small limit.
+      configurationLimit = 4;
+
+      # Measured boot: systemd-pcrlock policy over PCR 4 (the lanzaboote stub,
+      # which measures kernel, initrd and cmdline) and PCR 7 (the Secure Boot
+      # policy). lzbt regenerates the policy at install and
+      # systemd-pcrlock-make-policy.service at every boot, so a LUKS token bound
+      # to it never has to be re-enrolled when a UKI changes.
+      measuredBoot = {
+        enable = true;
+        pcrs = [
+          4
+          7
+        ];
+      };
     };
 
     environment.persistence."/nix/state".directories =

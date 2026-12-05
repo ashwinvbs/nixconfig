@@ -31,8 +31,7 @@ file only covers user-facing install and maintenance.
 
    One shot:
 
-   - `disko --mode destroy,format,mount --flake
-     github:ashwinvbs/nixconfig#<hostname>` partitions and mounts. The layout is
+   - `disko --mode destroy,format,mount --flake github:ashwinvbs/nixconfig#<hostname>` partitions and mounts. The layout is
      declarative (`components/hardware/disk.nix`), keyed by
      `installconfig.hardware.disk.{id,systemluks}` in the host module:
      part1 = boot (EFI, 2 GiB), part2 = swap (4 GiB, randomly encrypted),
@@ -55,7 +54,7 @@ file only covers user-facing install and maintenance.
      safe after the install because `nixos-install` does not run the target's
      activation; the files only have to exist before the first boot.
 
-2. After the first boot, check that the random-encrypted swap came up:
+1. After the first boot, check that the random-encrypted swap came up:
 
    ```sh
    swapon --show
@@ -63,7 +62,7 @@ file only covers user-facing install and maintenance.
 
    The swap partition is formatted during install but not activated there.
 
-3. Add additional user passwords with
+1. Add additional user passwords with
    `mkpasswd -m sha-512 > /nix/secrets/<passprefix>_pass.txt` (see
    `components/users.nix`; `ashwin` is seeded by `setupnixos`).
 
@@ -85,8 +84,7 @@ constant in `flake.nix`, passed to modules via `specialArgs`).
 
 Commands available on configured hosts (defined in `components/customcommands/`):
 
-- `nixos-update` — `nixos-rebuild boot --refresh --flake
-  github:ashwinvbs/nixconfig#$(hostname)`.
+- `nixos-update` — `nixos-rebuild boot --refresh --flake github:ashwinvbs/nixconfig#$(hostname)`.
 - `reboot-to-firmware` — reboot straight into firmware setup.
 - `ssh-forward <host> <port>`, `ssh-keepalive <host>`, `debug-kernel-interrupts`.
 - `test-nixconfig [path]` — build and run a throwaway VM from a module file or

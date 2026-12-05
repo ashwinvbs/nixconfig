@@ -88,7 +88,32 @@
         };
     in
     {
-      formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt-tree;
+      # One formatter for the whole tree: Nix, shell and Markdown.
+      formatter.x86_64-linux =
+        let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in
+        pkgs.treefmt.withConfig {
+          settings.formatter = {
+            nixfmt = {
+              command = "${pkgs.nixfmt}/bin/nixfmt";
+              includes = [ "*.nix" ];
+            };
+            shfmt = {
+              command = "${pkgs.shfmt}/bin/shfmt";
+              options = [
+                "-i"
+                "2"
+                "-ci"
+              ];
+              includes = [ "*.sh" ];
+            };
+            mdformat = {
+              command = "${pkgs.mdformat}/bin/mdformat";
+              includes = [ "*.md" ];
+            };
+          };
+        };
 
       nixosConfigurations = lib.genAttrs hostnames mkHost;
     };
