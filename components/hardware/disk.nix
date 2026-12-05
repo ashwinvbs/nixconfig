@@ -7,7 +7,7 @@
 # installed system and every rebuild use. The same config drives
 # `disko --mode destroy,format,mount` at install time.
 #
-#   part1 = boot   (EFI system partition, vfat, 1G)
+#   part1 = boot   (EFI system partition, vfat, 2G)
 #   part2 = swap   (randomly-encrypted swap, 4G — fixed by design)
 #   part3 = /nix   (ext4, or a LUKS container named "nixsystem" when systemluks)
 #
@@ -74,7 +74,7 @@ in
           partitions = {
             boot = {
               device = diskPart 1;
-              size = "1G";
+              size = "2G";
               type = "EF00";
               content = {
                 type = "filesystem";

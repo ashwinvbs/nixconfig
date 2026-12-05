@@ -2,7 +2,7 @@
 # NIXPKGS_ALLOW_UNFREE=1 nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.11 -I nixos-config=./testvm.nix
 # Ref: https://nix.dev/tutorials/nixos/nixos-configuration-on-vm
 
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 let
   # Hosts get the impermanence module from flake.nix's mkHost. The test harness
@@ -26,6 +26,17 @@ let
       sha256 = disko.narHash;
     }
     + "/module.nix";
+
+  # components/hardware/hostplatform.nix configures lanzaboote, so its options
+  # must exist here too. It is a single module file with no imports, so the
+  # tarball can be imported directly.
+  lanzaboote = (builtins.fromJSON (builtins.readFile ../../flake.lock)).nodes.lanzaboote.locked;
+  lanzabooteModule =
+    builtins.fetchTarball {
+      url = "https://github.com/${lanzaboote.owner}/${lanzaboote.repo}/archive/${lanzaboote.rev}.tar.gz";
+      sha256 = lanzaboote.narHash;
+    }
+    + "/nix/modules/lanzaboote.nix";
 in
 {
   # Test-side copy of flake.nix's `flakeRef` (the harness has no flake in scope;
@@ -41,7 +52,16 @@ in
     ../../components
     impermanenceModule
     diskoModule
+    lanzabooteModule
   ];
+
+  # The install hook never runs in a VM test (qemu boots with -kernel) and lzbt
+  # is not in nixpkgs, so this stub exists only to satisfy the option type.
+  boot.lanzaboote.package = pkgs.runCommand "lzbt-stub" { meta.mainProgram = "lzbt"; } ''
+    mkdir -p $out/bin
+    printf '#!/bin/sh\nexit 1\n' > $out/bin/lzbt
+    chmod +x $out/bin/lzbt
+  '';
 
   services.displayManager.autoLogin = {
     enable = true;

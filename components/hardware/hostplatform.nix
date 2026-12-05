@@ -8,8 +8,8 @@
 {
   config = lib.mkMerge [
     (lib.mkIf pkgs.stdenv.hostPlatform.isEfi {
-      # Default boot configuration for UEFI systems
-      boot.loader.systemd-boot.enable = true;
+      # EFI variable access, needed for the boot loader to register itself.
+      # The loader itself is configured in lanzaboote.nix.
       boot.loader.efi.canTouchEfiVariables = true;
     })
 

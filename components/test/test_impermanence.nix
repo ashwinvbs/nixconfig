@@ -59,6 +59,12 @@ pkgs.testers.runNixOSTest {
     # The default path, is managed by systemd and we cannot use impermanence to persist subdirs, hence the catch-22.
     reference.succeed("install -dm 700 -o ollama -g ollama /var/lib/ollama-models")
 
+    # /var/lib/sbctl : Secure Boot signing keys, created by the installer
+    # (installer/setupnixos.sh) rather than by a service. On the machine this is
+    # the impermanence bind mount over /nix/state/var/lib/sbctl (mode 0700); the
+    # reference has no mount, so seed it with the same mode.
+    reference.succeed("install -dm 700 /var/lib/sbctl")
+
     # /var/lib/flatpak : system-wide flatpak install root, initialized by the flatpak client.
     reference.succeed("flatpak --system remote-list")
 

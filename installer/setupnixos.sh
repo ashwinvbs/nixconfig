@@ -1,11 +1,17 @@
 #!/usr/bin/env nix-shell
-#!nix-shell -i bash -p coreutils disko mkpasswd nixos-install-tools
+#!nix-shell -i bash -p coreutils disko mkpasswd nixos-install-tools sbctl
 #!nix-shell -I nixpkgs=https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz
 #
 # One-shot install: partition (disko, layout from components/hardware/disk.nix),
-# mount at /mnt, nixos-install, then seed /mnt/nix/secrets (one prompt per
-# installconfig.users entry). nixos-install does not run the target's
-# activation, so the password files only have to exist before the first boot.
+# mount at /mnt, create the Secure Boot signing keys, nixos-install, then seed
+# /mnt/nix/secrets (one prompt per installconfig.users entry).
+#
+# The keys come before the install because nixos-install runs the target's
+# bootloader installer chrooted (NIXOS_INSTALL_BOOTLOADER=1 via nixos-enter) and
+# lzbt refuses to install unsigned artifacts. They are written to the target
+# root, where that hook looks for them, and copied onto the persistent volume
+# because / is a tmpfs at boot: impermanence binds /nix/state/var/lib/sbctl over
+# /var/lib/sbctl, so the copy is the one that survives.
 #
 # Run directly (it pulls its own dependencies via nix-shell):
 #   chmod +x setupnixos.sh && sudo ./setupnixos.sh <host>
@@ -21,19 +27,36 @@ if [ "$#" -ne 1 ]; then
 fi
 host="$1"
 flake="github:ashwinvbs/nixconfig"
+sbctl_conf=$(mktemp)
+trap 'rm -f "$sbctl_conf"' EXIT
 
 # 1. Partition, format (the LUKS passphrase is prompted by disko) and mount the
 #    result at /mnt. Disk id, LUKS and the fixed 4G swap all come from the
 #    host's config in the flake.
 disko --mode destroy,format,mount --flake "$flake#$host"
 
-# 2. Install. No channel is copied into the target; the flake is the only
+# 2. Secure Boot signing keys, at the path the chrooted install hook reads.
+#    sbctl has no --keydir flag, so point it at a config file (YAML).
+install -d -m 0700 /mnt/var/lib/sbctl
+cat >"$sbctl_conf" <<'EOF'
+keydir: /mnt/var/lib/sbctl/keys
+guid: /mnt/var/lib/sbctl/GUID
+EOF
+sbctl --config "$sbctl_conf" create-keys
+
+#    Persist them: / is a tmpfs at boot, so only /nix survives.
+install -d -m 0700 /mnt/nix/state/var/lib/sbctl
+cp -a /mnt/var/lib/sbctl/. /mnt/nix/state/var/lib/sbctl/
+
+# 3. Install. No channel is copied into the target; the flake is the only
 #    source, and the root password stays unset (mutableUsers = false).
 nixos-install --no-root-passwd --no-channel-copy \
   --option tarball-ttl 0 --flake "$flake#$host"
 
-# 3. Secrets (post-install), generated from the flake's installconfig.users:
-#    one prompt per user, empty input skips that user.
+# 4. Secrets (post-install), generated from the flake's installconfig.users:
+#    one prompt per user, empty input skips that user. Safe after the install
+#    because nixos-install does not run the target's activation; the files only
+#    have to exist before the first boot.
 passwords=$(nix --extra-experimental-features 'nix-command flakes' \
   build --no-link --print-out-paths "$flake#nixosConfigurations.$host.config.system.build.setupPasswords")
 "$passwords/bin/setup-passwords" /mnt

@@ -16,6 +16,7 @@ let
       pkgs.mkpasswd
       pkgs.nix
       pkgs.nixos-install-tools
+      pkgs.sbctl
     ];
     text = builtins.readFile ./setupnixos.sh;
   };
@@ -46,6 +47,7 @@ in
 
   environment.systemPackages = [
     pkgs.disko
+    pkgs.sbctl
     setupnixos-script
   ];
 }

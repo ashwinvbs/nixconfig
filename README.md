@@ -25,8 +25,8 @@ file only covers user-facing install and maintenance.
    ```
 
    (The same flow is `installer/setupnixos.sh`, runnable on any machine with Nix
-   — its `nix-shell` shebang pulls `disko`, `nixos-install-tools` and `mkpasswd`
-   from a pinned nixpkgs, so nothing needs to be installed first:
+   — its `nix-shell` shebang pulls `disko`, `nixos-install-tools`, `mkpasswd` and
+   `sbctl` from a pinned nixpkgs, so nothing needs to be installed first:
    `chmod +x setupnixos.sh && sudo ./setupnixos.sh <hostname>`.)
 
    One shot:
@@ -35,9 +35,14 @@ file only covers user-facing install and maintenance.
      github:ashwinvbs/nixconfig#<hostname>` partitions and mounts. The layout is
      declarative (`components/hardware/disk.nix`), keyed by
      `installconfig.hardware.disk.{id,systemluks}` in the host module:
-     part1 = boot (EFI, 1 GiB), part2 = swap (4 GiB, randomly encrypted),
+     part1 = boot (EFI, 2 GiB), part2 = swap (4 GiB, randomly encrypted),
      part3 = /nix (ext4, or LUKS when `systemluks`). disko prompts for the LUKS
      passphrase when formatting.
+   - `sbctl create-keys` generates the Secure Boot signing keys inside the
+     target. They are needed before `nixos-install`, which runs the bootloader
+     installer chrooted and `lzbt` refuses to install unsigned artifacts. They
+     are written to `/var/lib/sbctl` for that step and copied to
+     `/nix/state/var/lib/sbctl`, which impermanence binds over it at boot.
    - `nixos-install --no-root-passwd --no-channel-copy --flake …#<hostname>`
      installs the system. The host must declare its disk layout
      (`installconfig.hardware.disk.id`); the flake does not import a generated

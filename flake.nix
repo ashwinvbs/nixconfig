@@ -31,6 +31,12 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Secure Boot: signs the boot chain and installs a UKI per generation.
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -40,6 +46,7 @@
       impermanence,
       nixpkgs-unstable,
       disko,
+      lanzaboote,
       ...
     }:
     let
@@ -72,6 +79,7 @@
             ./hosts/${hostname}.nix
             disko.nixosModules.disko
             impermanence.nixosModules.impermanence
+            lanzaboote.nixosModules.lanzaboote
             {
               networking.hostName = hostname;
               programs.command-not-found.dbPath = nixpkgs-channel + "/nixos/programs.sqlite";

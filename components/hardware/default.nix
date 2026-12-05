@@ -10,6 +10,7 @@
     ./disk.nix
     ./gpu.nix
     ./hostplatform.nix
+    ./lanzaboote.nix
     ./print_and_scan.nix
 
     (modulesPath + "/installer/scan/not-detected.nix")
