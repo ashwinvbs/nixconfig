@@ -33,6 +33,8 @@ pki_bundle="/var/lib/sbctl"
 db_pem="$pki_bundle/keys/db/db.pem"
 pk_pem="$pki_bundle/keys/PK/PK.pem"
 pcrlock_policy="/var/lib/systemd/pcrlock.json"
+# Not on PATH: systemd ships it in lib/systemd, not bin.
+pcrlock_bin="/run/current-system/systemd/lib/systemd/systemd-pcrlock"
 
 usage() {
   cat <<'EOF'
@@ -154,6 +156,21 @@ seal() {
     printf 'Seal %s to the TPM? The existing passphrase is required. [y/N] ' "$device" >&2
     read -r answer || answer=""
     [ "$answer" = "y" ] || [ "$answer" = "Y" ] || die 1 "aborted"
+  fi
+
+  # The policy must describe the machine as it is now, Secure Boot state
+  # included, or the token is sealed against a prediction that will never match.
+  # make-policy is a silent oneshot at sysinit, so a stale policy survives
+  # reboots unnoticed; refresh it here, and clear the NV index once if it fails.
+  if [ "$dry_run" = 0 ]; then
+    log "refreshing the pcrlock policy"
+    if ! systemctl restart systemd-pcrlock-make-policy.service; then
+      log "make-policy failed; clearing the NV index and retrying"
+      "$pcrlock_bin" remove-policy || true
+      systemctl reset-failed systemd-pcrlock-make-policy.service || true
+      systemctl restart systemd-pcrlock-make-policy.service ||
+        die 1 "systemd-pcrlock make-policy failed; see 'systemctl status systemd-pcrlock-make-policy'"
+    fi
   fi
 
   # Prompt once, then hand the passphrase to both tools on stdin: no key
