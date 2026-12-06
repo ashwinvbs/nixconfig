@@ -67,6 +67,12 @@ in
         }
       ];
 
+      # Let systemd-cryptsetup try the TPM token (the pcrlock policy sealed by
+      # setup-autounlock) before falling back to the passphrase prompt.
+      boot.initrd.luks.devices."nixsystem".crypttabExtraOpts = lib.mkIf systemluks [
+        "tpm2-device=auto"
+      ];
+
       disko.devices.disk.main = {
         type = "disk";
         device = "/dev/disk/by-id/nvme-eui.${id}";
