@@ -6,6 +6,21 @@
 }:
 
 let
+  # Reconcile nginx with the renewed certificates, and only when the
+  # certificates were actually rewritten. An ExecStartPost on the oneshot would
+  # fire on every run of the unit (boot and every timer tick), even when the
+  # certs were still valid and untouched.
+  #
+  # `reload-or-restart` reloads a running nginx and starts one that failed at
+  # boot because the certificates were missing. There is deliberately no
+  # ordering edge from nginx to this unit: `After=tailscale-cert-sync.service`
+  # would make this call deadlock against its own caller.
+  reloadNginx = lib.optionalString config.services.nginx.enable ''
+    echo "Reconciling nginx with the renewed certificate."
+    ${config.systemd.package}/bin/systemctl reload-or-restart nginx ||
+      echo "WARNING: failed to reload-or-restart nginx" >&2
+  '';
+
   # Script to check certificate age and request a new one via tailscale cert
   fetchTailscaleCert = pkgs.writeShellScript "fetch-tailscale-cert" ''
     set -euo pipefail
@@ -39,7 +54,7 @@ let
 
       # Extract FQDN (e.g., "host.tailnet.ts.net.") and strip the trailing dot
       TS_BIN="${config.services.tailscale.package}/bin/tailscale"
-      FQDN=$($TS_BIN status --json | ${pkgs.jq}/bin/jq -r '.Self.DNSName' | sed "s/\.$//")
+      FQDN=$($TS_BIN status --json | ${pkgs.jq}/bin/jq -r '.Self.DNSName | rtrimstr(".")')
 
       if [ -z "$FQDN" ] || [ "$FQDN" = "null" ]; then
         echo "ERROR: Could not resolve Tailscale FQDN. Is tailscaled running and authenticated?" >&2
@@ -58,6 +73,8 @@ let
         ${pkgs.coreutils}/bin/chmod 0644 "$CERT"
         ${pkgs.coreutils}/bin/chmod 0640 "$KEY"
         ${pkgs.coreutils}/bin/chown root:tailscalecert "$KEY"
+
+        ${reloadNginx}
       else
         echo "ERROR: 'tailscale cert' failed." >&2
         exit 1
@@ -91,6 +108,13 @@ in
       # Utility group for controlling read access to tailscale certificates.
       users.groups.tailscalecert = { };
 
+      # The certificate directory is a declared system path. It must not depend
+      # on the oneshot having run: that unit only fires from the timer (or a
+      # retry), and nginx reads its certs from here at start.
+      systemd.tmpfiles.rules = [
+        "d ${config.services.tailscale.provisionCert.path} 0755 root root -"
+      ];
+
       systemd.services.tailscale-cert-sync = {
         description = "Check and fetch Tailscale SSL certificates";
 
@@ -103,17 +127,34 @@ in
           "network-online.target"
           "tailscaled.service"
         ];
-        wantedBy = [ "multi-user.target" ];
 
+        # Deliberately not wantedBy multi-user.target. At boot, network-online
+        # and tailscaled are up before tailscaled is *authenticated*, so a
+        # boot-time run fails exactly when a renewal is due (taking nginx with
+        # it, historically). The timer's OnBootSec is the boot-time trigger.
+        # nginx does not depend on this unit: it starts on its own, fails on its
+        # own when the certs are missing, and is started again below after a
+        # successful renewal.
         serviceConfig = {
           Type = "oneshot";
           ExecStart = "${fetchTailscaleCert}";
+          # Retry transient failures (network not yet up, tailscaled still
+          # connecting) rather than waiting 10 days for the next timer elapse.
+          Restart = "on-failure";
+          RestartSec = "15min";
         };
+
+        # Never give up retrying.
+        unitConfig.StartLimitIntervalSec = 0;
       };
 
       systemd.timers.tailscale-cert-sync = {
         wantedBy = [ "timers.target" ];
         timerConfig = {
+          # The boot-time run: 10 minutes in, the network is up in practice and
+          # tailscaled has had a chance to authenticate. There is no
+          # multi-user.target activation of the service, so this is the *only*
+          # boot-time trigger.
           OnBootSec = "10m";
           OnUnitActiveSec = "10d";
           Unit = "tailscale-cert-sync.service";
