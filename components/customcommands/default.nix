@@ -36,6 +36,7 @@ let
     runtimeInputs = [
       pkgs.coreutils
       pkgs.cryptsetup
+      pkgs.jq
       pkgs.openssl
       pkgs.sbctl
       pkgs.systemd
