@@ -45,8 +45,11 @@
 
     # State that boot cannot recreate. The pcrlock component directory holds the
     # PCR 4 predictions (630-bootloader, 635-lanzaboote) that lzbt writes at
-    # install and on every rebuild; make-policy only re-creates its own 240/620
-    # components at boot, so without it PCR 4 silently drops out of the policy.
+    # install and on every rebuild; those are PE hashes, so nothing else
+    # produces them. The PCR 7 components (240-secureboot-policy,
+    # 620-secureboot-authority) are rewritten at every boot by the
+    # systemd-pcrlock-secureboot-* services, so without this directory PCR 4
+    # silently drops out of the policy.
     # /var/lib/systemd needs no persistence: pcrlock.json is rewritten at
     # sysinit, and the tpm2-srk-public-key.* files are the public halves of a
     # key that lives in the TPM.

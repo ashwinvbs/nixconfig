@@ -11,7 +11,8 @@
 # lzbt refuses to install unsigned artifacts. They are written to the target
 # root, where that hook looks for them, and copied onto the persistent volume
 # because / is a tmpfs at boot: impermanence binds /nix/state/var/lib/sbctl over
-# /var/lib/sbctl, so the copy is the one that survives.
+# /var/lib/sbctl, so the copy is the one that survives. The pcrlock components
+# that the same hook writes are copied the same way, after the install.
 #
 # Run directly (it pulls its own dependencies via nix-shell):
 #   chmod +x setupnixos.sh && sudo ./setupnixos.sh <host>
@@ -53,7 +54,18 @@ cp -a /mnt/var/lib/sbctl/. /mnt/nix/state/var/lib/sbctl/
 nixos-install --no-root-passwd --no-channel-copy \
   --option tarball-ttl 0 --flake "$flake#$host"
 
-# 4. Secrets (post-install), generated from the flake's installconfig.users:
+# 4. The bootloader hook also ran lzbt inside the target, which wrote the
+#    pcrlock components for generation 1 (630-bootloader, 635-lanzaboote) into
+#    its root. Only lzbt ever writes those, and it does not run again until the
+#    first rebuild, so copy them onto the persistent volume: without them the
+#    first boot's policy has no PCR 4 prediction and pcrlock drops PCR 4 from
+#    the protection mask.
+if [ -d /mnt/var/lib/pcrlock.d ]; then
+  install -d -m 0755 /mnt/nix/state/var/lib/pcrlock.d
+  cp -a /mnt/var/lib/pcrlock.d/. /mnt/nix/state/var/lib/pcrlock.d/
+fi
+
+# 5. Secrets (post-install), generated from the flake's installconfig.users:
 #    one prompt per user, empty input skips that user. Safe after the install
 #    because nixos-install does not run the target's activation; the files only
 #    have to exist before the first boot.

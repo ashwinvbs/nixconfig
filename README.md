@@ -48,6 +48,12 @@ file only covers user-facing install and maintenance.
      `hardware-configuration.nix`, and `hosts/common.nix` asserts `/boot` and
      `/nix`, so evaluation fails loudly instead of installing an unbootable
      system.
+   - The bootloader hook inside that install writes the pcrlock components for
+     the first generation (`/var/lib/pcrlock.d/630-bootloader.pcrlock.d` and
+     `635-lanzaboote.pcrlock.d`). Only `lzbt` ever writes them and it does not
+     run again until the first rebuild, so they are copied to
+     `/nix/state/var/lib/pcrlock.d` — without them the first boot's policy has
+     no PCR 4 prediction and pcrlock silently drops PCR 4 from the mask.
    - It then runs the generated `system.build.setupPasswords`, which prompts
      once per `installconfig.users` entry and writes
      `/nix/secrets/<passprefix>_pass.txt` (empty input skips that user). This is
