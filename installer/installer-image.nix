@@ -49,5 +49,8 @@ in
     pkgs.disko
     pkgs.sbctl
     setupnixos-script
+    # Same alias as on the installed system: after setupnixos the remaining
+    # steps are in firmware.
+    (pkgs.writeShellScriptBin "reboot-to-firmware" "systemctl reboot --firmware-setup")
   ];
 }
