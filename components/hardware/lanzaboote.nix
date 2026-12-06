@@ -29,11 +29,11 @@
       # 4 generations, which is the reason for the small limit.
       configurationLimit = 4;
 
-      # Measured boot: systemd-pcrlock policy over PCR 4 (the lanzaboote stub,
-      # which measures kernel, initrd and cmdline) and PCR 7 (the Secure Boot
-      # policy). lzbt regenerates the policy at install and
-      # systemd-pcrlock-make-policy.service at every boot, so a LUKS token bound
-      # to it never has to be re-enrolled when a UKI changes.
+      # Measured boot: systemd-pcrlock policy over PCR 4 (the boot loader and
+      # the lanzaboote stub, which measures kernel, initrd and cmdline) and
+      # PCR 7 (the Secure Boot policy). lzbt regenerates the policy at install
+      # and systemd-pcrlock-make-policy.service at every boot, so a LUKS token
+      # bound to it never has to be re-enrolled when a UKI changes.
       measuredBoot = {
         enable = true;
         pcrs = [
@@ -43,6 +43,13 @@
       };
     };
 
+    # State that boot cannot recreate. The pcrlock component directory holds the
+    # PCR 4 predictions (630-bootloader, 635-lanzaboote) that lzbt writes at
+    # install and on every rebuild; make-policy only re-creates its own 240/620
+    # components at boot, so without it PCR 4 silently drops out of the policy.
+    # /var/lib/systemd needs no persistence: pcrlock.json is rewritten at
+    # sysinit, and the tpm2-srk-public-key.* files are the public halves of a
+    # key that lives in the TPM.
     environment.persistence."/nix/state".directories =
       lib.mkIf config.installconfig.impermanence.enable
         [
@@ -51,9 +58,7 @@
             directory = "/var/lib/sbctl";
             mode = "0700";
           }
-          # TPM SRK and the pcrlock policy. A regenerated SRK makes every sealed
-          # LUKS blob permanently unreadable.
-          "/var/lib/systemd"
+          "/var/lib/pcrlock.d"
         ];
   };
 }

@@ -65,6 +65,11 @@ pkgs.testers.runNixOSTest {
     # reference has no mount, so seed it with the same mode.
     reference.succeed("install -dm 700 /var/lib/sbctl")
 
+    # /var/lib/pcrlock.d : written by lzbt (630/635) and by
+    # systemd-pcrlock-make-policy (240/620); the reference has no bind mount and
+    # no working TPM to create it.
+    reference.succeed("install -dm 755 /var/lib/pcrlock.d")
+
     # /var/lib/flatpak : system-wide flatpak install root, initialized by the flatpak client.
     reference.succeed("flatpak --system remote-list")
 
