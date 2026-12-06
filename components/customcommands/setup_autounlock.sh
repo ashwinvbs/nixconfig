@@ -2,7 +2,7 @@
 # setup_autounlock.sh — bring a machine from "keys not enrolled" to "volume
 # unsealed by the TPM", doing only what the machine's current state allows.
 #
-# States and outcomes (see SB_Autounlock_status.md §2.2):
+# States and outcomes:
 #
 #   SB on, key bundle present  -> seal a TPM keyslot on the LUKS volume
 #   SB off, setup mode         -> sbctl enroll-keys, then exit 0 asking for SB

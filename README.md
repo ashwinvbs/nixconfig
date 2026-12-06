@@ -92,6 +92,8 @@ Commands available on configured hosts (defined in `components/customcommands/`)
 
 - `nixos-update` — `nixos-rebuild boot --refresh --flake github:ashwinvbs/nixconfig#$(hostname)`.
 - `reboot-to-firmware` — reboot straight into firmware setup.
+- `setup-autounlock` — enroll the Secure Boot keys and/or seal the LUKS volume to
+  the TPM, depending on the machine's state (see below).
 - `ssh-forward <host> <port>`, `ssh-keepalive <host>`, `debug-kernel-interrupts`.
 - `test-nixconfig [path]` — build and run a throwaway VM from a module file or
   from a checkout (a directory containing `components/` + `hosts/`).
@@ -102,6 +104,26 @@ same rev; `nix flake update` bumps both.
 
 `reboot-to-firmware` and `nixos-update` affect the running system — double-check
 before using them.
+
+### TPM auto-unlock
+
+The LUKS volume on `/nix` has a second keyslot sealed to a TPM policy
+(`systemd-pcrlock`) over PCR 4 (the boot loader and the signed UKI, i.e. kernel +
+initrd + cmdline) and PCR 7 (the Secure Boot policy). The policy is regenerated
+at every boot, and the token is bound to it through the TPM's NV index, so a
+rebuild that changes the UKI does **not** need a re-enrolment.
+
+`setup-autounlock` is the single entry point; it reads the machine's state and
+does only what that state allows. Exit codes: `0` done, `3` enable Secure Boot in
+firmware and re-run, `4` clear the PK in firmware, `5` target is not LUKS, `7` no
+UEFI, `8` the policy does not cover PCR 4 + 7 (it prints which PCRs it has).
+`--dry-run` prints the plan without changing anything.
+
+After a **firmware or `dbx` update** PCR 7 moves, and after a **TPM clear** the
+SRK changes — either way the sealed blob stops unsealing and the next boot asks
+for the passphrase. That is expected, not a failure: run `setup-autounlock` to
+refresh the policy and reseal. The passphrase keyslot is the only recovery path;
+there is no recovery key.
 
 ## Migrating a machine from the old channel-based path
 

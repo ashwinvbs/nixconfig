@@ -29,8 +29,8 @@ let
 
   # Brings a machine from "keys not enrolled" to "volume unsealed by the TPM",
   # doing only what its current state allows. The script body is a separate
-  # file because it is long and mostly state machine; see
-  # SB_Autounlock_status.md for the states and exit codes.
+  # file because it is long and mostly state machine; its header lists the
+  # states and exit codes.
   setup-autounlock = pkgs.writeShellApplication {
     name = "setup-autounlock";
     runtimeInputs = [
