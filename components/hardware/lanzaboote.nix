@@ -53,15 +53,18 @@
     # /var/lib/systemd needs no persistence: pcrlock.json is rewritten at
     # sysinit, and the tpm2-srk-public-key.* files are the public halves of a
     # key that lives in the TPM.
-    environment.persistence."/nix/state".directories =
-      lib.mkIf config.installconfig.impermanence.enable
-        [
-          # sbctl signing keys: needed on every rebuild, not just at enrollment.
-          {
-            directory = "/var/lib/sbctl";
-            mode = "0700";
-          }
-          "/var/lib/pcrlock.d"
-        ];
+    environment.persistence."/nix/state" = lib.mkIf config.installconfig.impermanence.enable {
+      directories = [
+        # sbctl signing keys: needed on every rebuild, not just at enrollment.
+        {
+          directory = "/var/lib/sbctl";
+          mode = "0700";
+        }
+        "/var/lib/pcrlock.d"
+      ];
+      files = [
+        "/var/lib/systemd/pcrlock.json"
+      ];
+    };
   };
 }
