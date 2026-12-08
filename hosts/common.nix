@@ -41,6 +41,8 @@ in
       isAdmin = true;
     };
 
+    installconfig.users.scratch = {};
+
     users.users.ashwin.openssh.authorizedKeys.keys = authorizedKeys;
     boot.initrd.network.ssh.authorizedKeys = authorizedKeys;
   };
