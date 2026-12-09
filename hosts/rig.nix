@@ -12,11 +12,7 @@
 
   nixpkgs.config.rocmSupport = true;
 
-  services = {
-    tailscale.provisionCert.enable = true;
-    ollama.enable = true;
-    nginx.enable = true;
-  };
+  services.ollama.enable = true;
 
   # Disable sleep. Seeing some weird issues on this desktop.
   # System automatically wakes up and gets stuck in the sleep wakeup loop
