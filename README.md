@@ -109,9 +109,17 @@ before using them.
 
 The LUKS volume on `/nix` has a second keyslot sealed to a TPM policy
 (`systemd-pcrlock`) over PCR 4 (the boot loader and the signed UKI, i.e. kernel +
-initrd + cmdline) and PCR 7 (the Secure Boot policy). The policy is regenerated
-at every boot, and the token is bound to it through the TPM's NV index, so a
-rebuild that changes the UKI does **not** need a re-enrolment.
+initrd + cmdline) and PCR 7 (the Secure Boot policy). The policy file lives at
+`/nix/managed-state/var/lib/systemd/pcrlock.json`: it is the only record of which
+TPM NV index and sealed recovery PIN belong to this machine, so it has to survive
+reboots, and it is deliberately not an impermanence bind mount (pcrlock rewrites
+it with an atomic `rename()`, which cannot write through one).
+
+Any change to the prediction — a rebuild that adds a UKI changes the set of
+bootable images, a firmware or `dbx` update moves PCR 7 — rewrites the NV index,
+and a token sealed against the old contents can never unseal again. So run
+`setup-autounlock` after a rebuild; between changes the prediction is identical,
+`make-policy` skips the write, and the volume unseals unattended.
 
 `setup-autounlock` is the single entry point; it reads the machine's state and
 does only what that state allows. Exit codes: `0` done, `3` enable Secure Boot in

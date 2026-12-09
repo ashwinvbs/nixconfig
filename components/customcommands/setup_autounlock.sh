@@ -29,7 +29,11 @@ nix_mount="/nix"
 pki_bundle="/var/lib/sbctl"
 db_pem="$pki_bundle/keys/db/db.pem"
 pk_pem="$pki_bundle/keys/PK/PK.pem"
-pcrlock_policy="/var/lib/systemd/pcrlock.json"
+# Not /var/lib/systemd/pcrlock.json: impermanence persists that path as a file
+# bind mount, and systemd-pcrlock rewrites the policy with an atomic rename(),
+# which fails with EBUSY on a mountpoint. boot.lanzaboote.measuredBoot
+# .pcrlockPolicy points the tool at this path instead.
+pcrlock_policy="/nix/managed-state/var/lib/systemd/pcrlock.json"
 # Must match boot.lanzaboote.measuredBoot.pcrs in
 # components/hardware/lanzaboote.nix. A policy that covers less than this is a
 # degraded policy, not a weaker-but-fine one.
@@ -188,7 +192,7 @@ seal() {
     log "refreshing the pcrlock policy"
     if ! systemctl restart systemd-pcrlock-make-policy.service; then
       log "make-policy failed; clearing the NV index and retrying"
-      "$pcrlock_bin" remove-policy || true
+      "$pcrlock_bin" remove-policy --policy="$pcrlock_policy" || true
       systemctl reset-failed systemd-pcrlock-make-policy.service || true
       systemctl restart systemd-pcrlock-make-policy.service ||
         die 1 "systemd-pcrlock make-policy failed; see 'systemctl status systemd-pcrlock-make-policy'"

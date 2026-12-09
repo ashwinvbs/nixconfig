@@ -31,15 +31,29 @@
 
       # Measured boot: systemd-pcrlock policy over PCR 4 (the boot loader and
       # the lanzaboote stub, which measures kernel, initrd and cmdline) and
-      # PCR 7 (the Secure Boot policy). lzbt regenerates the policy at install
-      # and systemd-pcrlock-make-policy.service at every boot, so a LUKS token
-      # bound to it never has to be re-enrolled when a UKI changes.
+      # PCR 7 (the Secure Boot policy). lzbt writes the PCR 4 predictions (one
+      # per UKI on the ESP) and systemd-pcrlock-make-policy.service turns them
+      # into the policy at every boot. Any change to the prediction rewrites the
+      # TPM NV index, and a token sealed against the old contents can never
+      # unseal again, so a rebuild that adds a UKI still costs one
+      # `setup-autounlock`.
       measuredBoot = {
         enable = true;
         pcrs = [
           4
           7
         ];
+
+        # The policy file is the only record of which NV index and which sealed
+        # recovery PIN belong to this machine: without it make-policy picks a
+        # fresh random NV index on every boot and the token stops unsealing.
+        # It cannot be an impermanence `files` entry — those are file bind
+        # mounts, and systemd-pcrlock replaces the policy with an atomic
+        # rename(), which fails with EBUSY on a mountpoint. Pointing the tool at
+        # the persistent volume directly keeps exactly one file and needs no
+        # mount at all. Deliberately outside /nix/state: that tree is
+        # impermanence's, and this file is not bind-mounted from it.
+        pcrlockPolicy = lib.mkIf config.installconfig.impermanence.enable "/nix/managed-state/var/lib/systemd/pcrlock.json";
       };
     };
 
@@ -50,9 +64,11 @@
     # 620-secureboot-authority) are rewritten at every boot by the
     # systemd-pcrlock-secureboot-* services, so without this directory PCR 4
     # silently drops out of the policy.
-    # /var/lib/systemd needs no persistence: pcrlock.json is rewritten at
-    # sysinit, and the tpm2-srk-public-key.* files are the public halves of a
-    # key that lives in the TPM.
+    # The policy file is not persisted here: measuredBoot.pcrlockPolicy points
+    # pcrlock at /nix/managed-state instead, because a `files` entry is a bind
+    # mount and pcrlock's atomic rename() cannot write through one. Nothing else
+    # in /var/lib/systemd needs to survive a reboot — tpm2-srk-public-key.* are
+    # the public halves of a key that lives in the TPM.
     environment.persistence."/nix/state" = lib.mkIf config.installconfig.impermanence.enable {
       directories = [
         # sbctl signing keys: needed on every rebuild, not just at enrollment.
@@ -61,9 +77,6 @@
           mode = "0700";
         }
         "/var/lib/pcrlock.d"
-      ];
-      files = [
-        "/var/lib/systemd/pcrlock.json"
       ];
     };
   };
