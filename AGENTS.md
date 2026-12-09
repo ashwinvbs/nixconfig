@@ -214,10 +214,12 @@ Maintenance commands available on configured hosts: `nixos-update`,
   is set; persistent state lives under `/nix/state`. Anything that must survive a reboot
   (service state dirs, user files) must be added to `environment.persistence."/nix/state"`.
   `/etc/nixos` is deliberately **not** persisted — the flake is the only source of truth,
-  and NixOS recreates the directory empty on every boot. State that **cannot** be a bind
-  mount — a file some tool replaces with `rename()` — goes under `/nix/managed-state`
-  instead, with the tool pointed at that path (`pcrlock.json` is the only such file so
-  far); do not put those in `/nix/state`, which is impermanence's tree.
+  and NixOS recreates the directory empty on every boot. State that is written straight to
+  the persistent volume instead of being bind-mounted from `/nix/state` lives under
+  `/nix/managed-state`, with the tool pointed at that path: it holds `pcrlock.json` (which
+  *cannot* be a bind mount — `systemd-pcrlock` replaces it with `rename()`), plus the SSH
+  host keys and the tailscale certificates (moved there only to avoid a mount; both have a
+  module option that names the path). Keep `/nix/state` for impermanence's tree.
 - **lanzaboote cannot install unsigned artifacts.** `lzbt` fails without
   `/var/lib/sbctl/keys/db/db.{pem,key}`, and both `nixos-install` (which runs the hook
   chrooted) and every `nixos-rebuild` go through it. `setupnixos.sh` creates the keys

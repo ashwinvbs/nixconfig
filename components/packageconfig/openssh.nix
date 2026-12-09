@@ -15,11 +15,20 @@
     })
 
     (lib.mkIf (config.services.openssh.enable && config.installconfig.impermanence.enable) {
-      environment.persistence."/nix/state".files = [
-        "/etc/ssh/ssh_host_rsa_key"
-        "/etc/ssh/ssh_host_rsa_key.pub"
-        "/etc/ssh/ssh_host_ed25519_key"
-        "/etc/ssh/ssh_host_ed25519_key.pub"
+      services.openssh.hostKeys = [
+        {
+          type = "rsa";
+          bits = 4096;
+          path = "/nix/managed-state/etc/ssh/ssh_host_rsa_key";
+        }
+        {
+          type = "ed25519";
+          path = "/nix/managed-state/etc/ssh/ssh_host_ed25519_key";
+        }
+        {
+          type = "mldsa44-ed25519";
+          path = "/nix/managed-state/etc/ssh/ssh_host_mldsa44_ed25519_key";
+        }
       ];
     })
   ];

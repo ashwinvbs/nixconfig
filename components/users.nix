@@ -32,8 +32,13 @@ let
       }
     ];
     files = [
+      # .bash_history only. Not .gitconfig: impermanence's `auto` method links it
+      # with a symlink when the target does not exist yet, and `git config
+      # --global` replaces that symlink with a regular file (it writes a lockfile
+      # and renames it into place), so writes silently stopped surviving a
+      # reboot. Git reads ~/.config/git/config by default, which lives inside the
+      # persisted .config directory above.
       ".bash_history"
-      ".gitconfig"
     ];
   };
 

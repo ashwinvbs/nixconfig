@@ -121,17 +121,8 @@ in
       };
     })
 
-    (lib.mkIf
-      (
-        config.installconfig.impermanence.enable
-        && config.services.tailscale.enable
-        && config.services.tailscale.provisionCert.enable
-      )
-      {
-        environment.persistence."/nix/state".directories = [
-          config.services.tailscale.provisionCert.path
-        ];
-      }
-    )
+    (lib.mkIf (config.installconfig.impermanence.enable && config.services.tailscale.enable) {
+      services.tailscale.provisionCert.path = lib.mkDefault "/nix/managed-state/etc/ssl/tailscale";
+    })
   ];
 }
