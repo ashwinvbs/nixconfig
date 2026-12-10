@@ -9,6 +9,7 @@
   imports = [
     ./cli
     ./audio_sink.nix
+    ./authproxy
     ./tailscale_cert.nix
     ./tpm_unlock
   ];

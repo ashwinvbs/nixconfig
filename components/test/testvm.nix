@@ -97,6 +97,17 @@ in
 
   services = {
     audiosink.enable = true;
+
+    # Coverage for components/custompackages/authproxy. The token is never
+    # read at evaluation time, so the path need not exist here.
+    authproxy = {
+      enable = true;
+      remotes.example = {
+        remote.hostname = "example.com";
+        auth.token = "/nix/secrets/example-token";
+      };
+    };
+
     code-server = {
       enable = true;
       user = "testuser";
