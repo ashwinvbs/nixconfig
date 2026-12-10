@@ -1,9 +1,14 @@
-# Exercises components/custompackages/authproxy: a mock upstream behind the
+# Exercises components/custompackages/authproxy: a TLS mock upstream behind the
 # proxy, asserting the contract the design doc specifies — credential injection,
 # Host rewrite, path/query preservation, client credential stripping, 421 for
 # unknown hosts, 500 (upstream never contacted) for a token that cannot be read
 # or is malformed, 502 for an unreachable upstream, 3xx pass-through, chunked
 # streaming, and an access log that never contains the query string or a token.
+#
+# The upstream leg is https-only, so the mock serves TLS with a certificate from
+# a throwaway CA that the node trusts via security.pki.certificateFiles. That
+# also pins proxy_ssl_verify: a mock with an untrusted certificate would fail
+# the handshake instead of quietly working.
 #
 # To execute: nix-build ./components/test/test_authproxy.nix
 let
@@ -13,13 +18,28 @@ let
     overlays = [ ];
   };
 
+  testCerts = pkgs.runCommand "authproxy-test-certs" { nativeBuildInputs = [ pkgs.openssl ]; } ''
+    mkdir -p $out
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
+      -keyout $out/ca.key -out $out/ca.crt -subj "/CN=authproxy-test-ca" \
+      -addext "basicConstraints=critical,CA:TRUE" \
+      -addext "keyUsage=critical,keyCertSign,cRLSign"
+    openssl req -newkey rsa:2048 -nodes \
+      -keyout $out/server.key -out $out/server.csr -subj "/CN=127.0.0.1"
+    printf "subjectAltName=DNS:upstream.test,IP:127.0.0.1\n" > $out/san.cnf
+    openssl x509 -req -in $out/server.csr -CA $out/ca.crt -CAkey $out/ca.key \
+      -CAcreateserial -out $out/server.crt -days 2 -extfile $out/san.cnf
+  '';
+
   # Echoes back the headers it received, and serves a redirect and a chunked
   # response. Appends every request path to /tmp/mock-hits so the test can
   # prove the upstream was never contacted on the failure paths.
   mockUpstream = pkgs.writeText "mock-upstream.py" ''
-    import http.server, json
+    import http.server, json, ssl
 
     HITS = "/tmp/mock-hits"
+    CERT = "${testCerts}/server.crt"
+    KEY = "${testCerts}/server.key"
 
     class Handler(http.server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -62,7 +82,11 @@ let
         def log_message(self, *args):
             pass
 
-    http.server.ThreadingHTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(CERT, KEY)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 8443), Handler)
+    server.socket = ctx.wrap_socket(server.socket, server_side=True)
+    server.serve_forever()
   '';
 in
 pkgs.testers.runNixOSTest {
@@ -79,9 +103,8 @@ pkgs.testers.runNixOSTest {
           # Bearer token, default header.
           mock = {
             remote = {
-              scheme = "http";
-              hostname = "127.0.0.1";
-              port = 8080;
+              hostname = "upstream.test";
+              port = 8443;
             };
             auth.token = "/run/secrets/mock-token";
           };
@@ -89,9 +112,8 @@ pkgs.testers.runNixOSTest {
           # Raw token in a non-Authorization header.
           custom = {
             remote = {
-              scheme = "http";
-              hostname = "127.0.0.1";
-              port = 8080;
+              hostname = "upstream.test";
+              port = 8443;
             };
             auth = {
               token = "/run/secrets/mock-token";
@@ -102,17 +124,15 @@ pkgs.testers.runNixOSTest {
 
           # No credential: the configured header must be cleared, not forwarded.
           notoken.remote = {
-            scheme = "http";
-            hostname = "127.0.0.1";
-            port = 8080;
+            hostname = "upstream.test";
+            port = 8443;
           };
 
           # Token file that does not exist.
           missing = {
             remote = {
-              scheme = "http";
-              hostname = "127.0.0.1";
-              port = 8080;
+              hostname = "upstream.test";
+              port = 8443;
             };
             auth.token = "/run/secrets/does-not-exist";
           };
@@ -120,9 +140,8 @@ pkgs.testers.runNixOSTest {
           # Token file containing an interior newline.
           badtoken = {
             remote = {
-              scheme = "http";
-              hostname = "127.0.0.1";
-              port = 8080;
+              hostname = "upstream.test";
+              port = 8443;
             };
             auth.token = "/run/secrets/bad-token";
           };
@@ -130,7 +149,6 @@ pkgs.testers.runNixOSTest {
           # Nothing listening on the port.
           down = {
             remote = {
-              scheme = "http";
               hostname = "127.0.0.1";
               port = 8081;
             };
@@ -138,6 +156,13 @@ pkgs.testers.runNixOSTest {
           };
         };
       };
+
+      # The mock answers to a DNS name: proxy_ssl_verify checks the certificate
+      # against remote.hostname, which is what real remotes use.
+      networking.hosts."127.0.0.1" = [ "upstream.test" ];
+
+      # Trust the throwaway CA, so proxy_ssl_verify succeeds against the mock.
+      security.pki.certificateFiles = [ "${testCerts}/ca.crt" ];
 
       systemd.services.mock-upstream = {
         wantedBy = [ "multi-user.target" ];
@@ -156,7 +181,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("nginx.service")
     machine.wait_for_unit("mock-upstream.service")
     machine.wait_for_open_port(80)
-    machine.wait_for_open_port(8080)
+    machine.wait_for_open_port(8443)
 
     # Token files: group-readable by the nginx worker, never world-readable.
     machine.succeed("install -d -m 0750 -o root -g nginx /run/secrets")
@@ -181,7 +206,7 @@ pkgs.testers.runNixOSTest {
     # forwarding-header stripping.
     r = json.loads(body("http://mock.localhost/echo?a=1&b=2", "Authorization: Bearer CLIENT"))
     assert r["authorization"] == "Bearer hunter2", r
-    assert r["host"] == "127.0.0.1", r
+    assert r["host"] == "upstream.test", r
     assert r["path"] == "/echo?a=1&b=2", r
     assert r["forwarded"] is None, r
     assert r["xff"] is None, r

@@ -12,6 +12,11 @@
 # credentials. Tokens live in files readable by the nginx worker user (group-
 # readable), never by clients and never in the Nix store — `auth.token` is a
 # string path for exactly that reason.
+#
+# The upstream leg is always https, with verification against the platform CA
+# bundle. There is no cleartext option: hiding the token from local clients
+# while shipping it in the clear to every node on the route would be worse than
+# not having a proxy at all.
 {
   config,
   lib,
@@ -56,14 +61,7 @@ let
     && !(lib.elem (lib.toLower h) connectionHeaders)
     && !(hasPrefix "proxy-" (lib.toLower h));
 
-  upstreamPort =
-    r:
-    if r.remote.port != null then
-      r.remote.port
-    else if r.remote.scheme == "https" then
-      443
-    else
-      80;
+  upstreamPort = r: if r.remote.port != null then r.remote.port else 443;
 
   # Non-secret: remote name -> token path + auth scheme. World-readable.
   remotesJson = pkgs.writeText "authproxy-remotes.json" (
@@ -106,7 +104,7 @@ let
       '';
 
       locations."/" = {
-        proxyPass = "${r.remote.scheme}://authproxy_${name}";
+        proxyPass = "https://authproxy_${name}";
 
         extraConfig = ''
           ${optionalString hasToken "js_access auth.guard;"}
@@ -133,14 +131,12 @@ let
           proxy_set_header X-Forwarded-Host "";
           proxy_set_header X-Forwarded-Proto "";
 
-          ${optionalString (r.remote.scheme == "https") ''
-            # TLS to the upstream: SNI, and verification against the platform
-            # CA bundle.
-            proxy_ssl_server_name on;
-            proxy_ssl_name ${r.remote.hostname};
-            proxy_ssl_verify on;
-            proxy_ssl_trusted_certificate ${toString config.security.pki.caBundle};
-          ''}
+          # TLS to the upstream: SNI, and verification against the platform CA
+          # bundle, so a MITM cannot silently strip TLS and collect the token.
+          proxy_ssl_server_name on;
+          proxy_ssl_name ${r.remote.hostname};
+          proxy_ssl_verify on;
+          proxy_ssl_trusted_certificate ${toString config.security.pki.caBundle};
 
           # Transparency: method, path, query and body pass through unchanged,
           # and responses stream without buffering.
@@ -168,7 +164,7 @@ in
       default = { };
       description = ''
         Remotes keyed by name. A remote named `openai` is reachable at
-        `http://openai.localhost` and forwards to its configured upstream.
+        `http://openai.localhost` and forwards to `https://api.openai.com`.
       '';
       type = types.attrsOf (
         types.submodule (
@@ -176,15 +172,6 @@ in
           {
             options = {
               remote = {
-                scheme = mkOption {
-                  type = types.enum [
-                    "http"
-                    "https"
-                  ];
-                  default = "https";
-                  description = "Upstream scheme.";
-                };
-
                 hostname = mkOption {
                   type = types.str;
                   default = "${name}.com";
@@ -194,7 +181,7 @@ in
                 port = mkOption {
                   type = types.nullOr types.port;
                   default = null;
-                  description = "Upstream port; derived from `scheme` when null.";
+                  description = "Upstream port; defaults to 443.";
                 };
               };
 
