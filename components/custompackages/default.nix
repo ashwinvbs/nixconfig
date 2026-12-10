@@ -7,6 +7,7 @@
   # a host setting that option, exactly like a third-party NixOS module would
   # be. See AGENTS.md, "The custom package convention".
   imports = [
+    ./cli
     ./audio_sink.nix
     ./tailscale_cert.nix
   ];

@@ -40,7 +40,7 @@ let
 in
 {
   # Test-side copy of flake.nix's `flakeRef` (the harness has no flake in scope;
-  # components/packageconfig/autoupgrade.nix and customcommands/ take it as a
+  # components/packageconfig/autoupgrade.nix and custompackages/cli/ take it as a
   # module argument).
   _module.args.flakeRef = "github:ashwinvbs/nixconfig";
 

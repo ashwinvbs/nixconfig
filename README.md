@@ -88,7 +88,7 @@ constant in `flake.nix`, passed to modules via `specialArgs`).
 `--refresh` re-resolves the flake inputs, so it picks up new commits and a new
 `nixos-26.11` snapshot.
 
-Commands available on configured hosts (defined in `components/customcommands/`):
+Commands available on configured hosts (defined in `components/custompackages/cli/`):
 
 - `nixos-update` — `nixos-rebuild boot --refresh --flake github:ashwinvbs/nixconfig#$(hostname)`.
 - `reboot-to-firmware` — reboot straight into firmware setup.

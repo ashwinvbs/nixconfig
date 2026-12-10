@@ -1,4 +1,4 @@
-# Exercises the TPM side of components/customcommands/setup_autounlock.sh: sealing a LUKS
+# Exercises the TPM side of components/custompackages/cli/setup_autounlock.sh: sealing a LUKS
 # volume key to a PCR policy, proving it unseals through the same code path the
 # initrd uses, proving it stops unsealing when the PCR moves, and that the
 # passphrase slot is never touched.
@@ -26,7 +26,7 @@ let
       pkgs.systemd
       pkgs.util-linux
     ];
-    text = builtins.readFile ../../components/customcommands/setup_autounlock.sh;
+    text = builtins.readFile ../../components/custompackages/cli/setup_autounlock.sh;
   };
 in
 pkgs.testers.runNixOSTest {
