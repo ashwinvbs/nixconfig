@@ -87,7 +87,6 @@ in
     ];
     workstationComponents = true;
     enableVirtualCamera = true;
-    enableAudioSink = true;
   };
 
   programs.firefox.enable = true;
@@ -97,6 +96,7 @@ in
   };
 
   services = {
+    audiosink.enable = true;
     code-server = {
       enable = true;
       user = "testuser";

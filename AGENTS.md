@@ -23,11 +23,12 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 | --- | --- |
 | `hosts/common.nix` | Shared slab, imported by **`flake.nix`'s `mkHost`** (not by the host modules): `nixpkgs.config` (`allowUnfree`, `android_sdk.accept_license`), `nixpkgs.hostPlatform`, the `ashwin` user via `installconfig.users`, the `authorizedKeys` list (user + initrd ssh), and the `/boot` + `/nix` assertion. |
 | `hosts/<name>.nix` | Per-host module (`nuc.nix`, `rig.nix`, `fw.nix`): that machine's `installconfig.*` toggles (including `hardware.disk.id`) and host-specific services. Plain config — no `mkIf (networking.hostName == …)` guard, because `mkHost` imports only the matching host module. |
-| `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
+| `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `customcommands/`, `custompackages/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
 | `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk + partitioning (`disk.nix`: the `installconfig.hardware.disk.{id,systemluks}` options, the disko GPT/filesystems/swap/LUKS config, and the impermanence tmpfs root; disko generates `fileSystems`/`swapDevices`/`boot.initrd.luks.devices`), `fwupd`, `fstrim`, the Secure Boot boot path (`lanzaboote.nix`: lanzaboote installed through `boot.loader.external`, one signed UKI per generation, boot menu editor off, `configurationLimit = 4`, `pkiBundle = /var/lib/sbctl`, `measuredBoot` on with `pcrs = [ 4 7 ]` and `pcrlockPolicy = /nix/managed-state/var/lib/systemd/pcrlock.json`, plus the `/var/lib/sbctl`/`/var/lib/pcrlock.d` persistence), host-platform config (`hostplatform.nix`: EFI variable access, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
 | `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
+| `components/custompackages/` | Software this repo **provides**, as opposed to `packageconfig/` which only configures packages nixpkgs ships. Each module owns its own `services.<name>`/`programs.<name>` namespace and is enabled by a host setting that option (see the custom package convention below). Registered in `components/custompackages/default.nix`. |
 | `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `setup-autounlock`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
 | `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `test_tpm_unlock.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence, disko and lanzaboote modules from `flake.lock` (see below). lzbt is not in nixpkgs, so the VM stubs `boot.lanzaboote.package`: qemu boots with `-kernel` and never runs the install hook. |
 | `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
@@ -40,7 +41,7 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 1. `nixos-rebuild --flake …#<host>` (or `nixos-install --flake …#<host>`) evaluates
    `nixosConfigurations.<host>` = `mkHost` in `flake.nix`, which is the module list
    `[ ./components ./hosts { networking.hostName = <host>; … } ]`.
-1. `components/default.nix` pulls in base/workstation/customcommands/hardware/packageconfig;
+1. `components/default.nix` pulls in base/workstation/customcommands/custompackages/hardware/packageconfig;
    `hosts/common.nix` (imported by `mkHost`) holds the shared `nixpkgs` slab, the
    `ashwin` user, the `authorizedKeys`, and the `/boot` + `/nix` assertion.
 1. `hosts/<name>.nix` is imported **only** for that host, so it needs no
@@ -89,6 +90,35 @@ Rules and conventions:
   `default.nix` (e.g. `components/packageconfig/default.nix`). A module that is not
   imported does nothing.
 
+### The custom package convention (important)
+
+`components/custompackages/` is for modules that *ship* software rather than configure
+someone else's. They follow the shape of a third-party NixOS module instead of the
+`installconfig.*` shape:
+
+```nix
+{ config, lib, pkgs, ... }:
+{
+  options.services.<name>.enable = lib.mkEnableOption "short description";
+
+  config = lib.mkIf config.services.<name>.enable {
+    # actual NixOS config
+  };
+}
+```
+
+Rules:
+
+- **Own namespace.** A custom package declares `services.<name>.*` (or
+  `programs.<name>.*`), never `installconfig.<name>`. It should look like the module it
+  would be if it were published; hosts opt in with `services.<name>.enable = true;`.
+  `installconfig.*` stays reserved for toggles over *this* repo's baseline.
+- **Authored artifacts travel with the module** (njs/JS, shell scripts, generated config),
+  referenced relative to it (`${./auth.js}`), so the directory is self-contained.
+- **Register it** in `components/custompackages/default.nix`.
+- A custom package that is a long-running service with its own endpoints belongs here; a
+  CLI utility that only lands on `$PATH` belongs in `components/customcommands/`.
+
 ### Full list of `installconfig.*` options
 
 | Option | Module |
@@ -100,11 +130,16 @@ Rules and conventions:
 | `installconfig.hardware.cpu` | `components/hardware/cpu.nix` |
 | `installconfig.devtools` | `components/packageconfig/devtools.nix` |
 | `installconfig.godotdev` | `components/packageconfig/devtools.nix` |
-| `installconfig.enableAudioSink` | `components/packageconfig/audio_sink.nix` |
 | `installconfig.enableVirtualCamera` | `components/packageconfig/virtual_camera.nix` |
 | `installconfig.users` | `components/users.nix` |
 | `installconfig.hardware.disk.id` | `components/hardware/disk.nix` |
 | `installconfig.hardware.disk.systemluks` | `components/hardware/disk.nix` (default `true`) |
+
+Not `installconfig.*` (custom packages expose their own namespace):
+
+| Option | Module |
+| --- | --- |
+| `services.audiosink.enable` | `components/custompackages/audio_sink.nix` |
 
 Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,
@@ -112,7 +147,7 @@ and enum values like `intel`/`amd` in `installconfig.hardware.gpu`). Grouping is
 GPU options live under `installconfig.hardware.*`, everything else is flat. Don't rename
 options without updating every call site — `hosts/common.nix`, `hosts/<name>.nix`,
 `components/test/testvm.nix`,
-and the embedded flakes (`embedded/raspi4/flake.nix` uses `enableAudioSink`).
+and the embedded flakes (`embedded/raspi4/flake.nix` uses `services.audiosink.enable`).
 
 ## Common tasks
 
@@ -160,7 +195,8 @@ before the change is considered complete.
 ### `components/test/testvm.nix` — coverage contract
 
 `testvm.nix` exists to give **full code coverage of everything under `./components`**:
-it must enable *every* `installconfig.*` option and turn on every upstream option that
+it must enable *every* `installconfig.*` option, every `services.<name>` option of a
+custom package, and turn on every upstream option that
 gates component config (e.g. `services.printing`, `hardware.sane`,
 `virtualisation.waydroid`, `networking.networkmanager`), so that each module's
 `lib.mkIf` branch is actually evaluated. **When you add a component, option, or

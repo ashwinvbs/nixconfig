@@ -7,6 +7,7 @@
     ./workstation.nix
 
     ./customcommands
+    ./custompackages
     ./hardware
     ./packageconfig
   ];

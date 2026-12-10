@@ -5,9 +5,9 @@
   ...
 }:
 {
-  options.installconfig.enableAudioSink = lib.mkEnableOption "Listen on network for roc audio streams";
+  options.services.audiosink.enable = lib.mkEnableOption "Listen on network for roc audio streams";
 
-  config = lib.mkIf config.installconfig.enableAudioSink {
+  config = lib.mkIf config.services.audiosink.enable {
     services.pipewire = {
       enable = true;
       systemWide = true; # Handles the service user and systemd units for you

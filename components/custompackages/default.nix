@@ -1,0 +1,12 @@
+{ ... }:
+
+{
+  # Software this repo provides, as opposed to `packageconfig/` which only
+  # configures packages nixpkgs already ships. Each module here owns its own
+  # `services.<name>` (or `programs.<name>`) option namespace and is enabled by
+  # a host setting that option, exactly like a third-party NixOS module would
+  # be. See AGENTS.md, "The custom package convention".
+  imports = [
+    ./audio_sink.nix
+  ];
+}

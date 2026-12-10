@@ -14,7 +14,6 @@
   };
 
   imports = [
-    ./audio_sink.nix
     ./autoupgrade.nix
     ./bash.nix
     ./chromium.nix

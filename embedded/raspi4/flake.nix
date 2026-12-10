@@ -208,9 +208,9 @@
               nixpkgs.hostPlatform = targetSystem;
 
               imports = [
-                ../../components/packageconfig/audio_sink.nix
+                ../../components/custompackages/audio_sink.nix
               ];
-              installconfig.enableAudioSink = true;
+              services.audiosink.enable = true;
 
               networking.hostName = "raspi";
 
