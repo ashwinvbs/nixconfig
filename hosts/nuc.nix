@@ -24,8 +24,10 @@
       #
       # The token file is not managed by this repo: create it as
       #   install -m 0640 -o root -g nginx /nix/secrets/deepinfra_api_key
-      # so the nginx worker can read it and nobody else can. A missing or
-      # unreadable file answers 500 rather than forwarding unauthenticated.
+      # so the nginx worker can read it and nobody else can. /nix/secrets is
+      # root:root 0711 (traversable, not listable) — see components/users.nix.
+      # A missing or unreadable file answers 500 rather than forwarding
+      # unauthenticated.
       remotes.deepinfra = {
         remote.hostname = "api.deepinfra.com";
         auth.token = "/nix/secrets/deepinfra_api_key";

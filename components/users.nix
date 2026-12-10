@@ -85,7 +85,11 @@ let
     text = ''
       root="''${1:-/mnt}"
       secrets="$root/nix/secrets"
-      install -d -m 0700 "$secrets"
+      # 0711: every account may traverse (open by name) but not list. The
+      # directory stays root:root and is shared by every secret; what protects
+      # an individual secret is its own mode, e.g. 0600 root:root for something
+      # only root needs, 0640 root:<service group> for a service token.
+      install -d -m 0711 "$secrets"
     ''
     + lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: user: ''
@@ -135,6 +139,12 @@ in
         ++ lib.optional config.virtualisation.libvirtd.enable "libvirtd"
       );
     }) config.installconfig.users;
+
+    # The directory is shared and service-agnostic: root:root, traversable but
+    # not listable. Individual secrets gate access through their own mode, so
+    # no service owns the directory. Re-applied every boot because
+    # setupPasswords' `install -d` resets the mode whenever it is re-run.
+    systemd.tmpfiles.rules = [ "d /nix/secrets 0711 root root" ];
 
     environment.persistence."/nix/state" = mkIf config.installconfig.impermanence.enable {
       users = lib.mapAttrs (_: user: user.persist) config.installconfig.users;

@@ -308,7 +308,12 @@ Maintenance commands available on configured hosts: `nixos-update`,
   swap and `/nix`, so it cannot be grown in place. `disko` only runs at install time, so
   nothing reads this at runtime.
 - **Secrets** live in `/nix/secrets/` (on the persistent `/nix` volume — no
-  persistence plumbing needed). Do not commit secrets or authoring SSH keys.
+  persistence plumbing needed). The directory is deliberately service-agnostic:
+  `root:root`, mode `0711` — traversable by every account, listable by nobody —
+  pinned by a `tmpfiles` rule in `components/users.nix`. Access is gated by each
+  secret's own mode: `0600 root:root` for root-only, `0640 root:<group>` for a
+  service that has to read it (e.g. `root:nginx` for an authproxy token). Do not
+  commit secrets or authoring SSH keys.
 
 ## Safety / do-not
 
