@@ -140,10 +140,10 @@ in
             };
           })
 
-          # Consumers. A service that only needs to be published over the
-          # provisioned certificate contributes nothing but this vhost, so the vhost
-          # lives here with the certificate and the service's own config stays in
-          # components/packageconfig/.
+          # TODO: Refactor the following. The current logic is, if nginx, code-server or ollama, tailscale
+          # and tailscale cert are enabled, then implicitly expose the service to tailscale network.
+          # The logic should rather be - if code-server or ollama has to be made available over tailscale,
+          # then the service, nginx, tailscale and tailscale cert have to be enabled.
           (lib.mkIf (config.services.nginx.enable && config.services.code-server.enable) {
             services.nginx = {
               virtualHosts."code-server-proxy" = {
