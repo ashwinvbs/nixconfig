@@ -27,8 +27,8 @@ refactor to the repository, update `AGENTS.md` to reflect the refactor (if neces
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
 | `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk + partitioning (`disk.nix`: the `installconfig.hardware.disk.{id,systemluks}` options, the disko GPT/filesystems/swap/LUKS config, and the impermanence tmpfs root; disko generates `fileSystems`/`swapDevices`/`boot.initrd.luks.devices`), `fwupd`, `fstrim`, the Secure Boot boot path (`lanzaboote.nix`: lanzaboote installed through `boot.loader.external`, one signed UKI per generation, boot menu editor off, `configurationLimit = 4`, `pkiBundle = /var/lib/sbctl`, `measuredBoot` on with `pcrs = [ 4 7 ]` and `pcrlockPolicy = /nix/managed-state/var/lib/systemd/pcrlock.json`, plus the `/var/lib/sbctl`/`/var/lib/pcrlock.d` persistence), host-platform config (`hostplatform.nix`: EFI variable access, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
-| `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code_server, tailscale, ollama, libvirt, waydroid, nginx, sudo, ...). Registered in `components/packageconfig/default.nix`. |
-| `components/custompackages/` | Software this repo **provides**, as opposed to `packageconfig/` which only configures packages nixpkgs ships. Each module owns its own `services.<name>`/`programs.<name>` namespace and is enabled by a host setting that option (see the custom package convention below). Registered in `components/custompackages/default.nix`. |
+| `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code_server, ollama, tailscale, libvirt, waydroid, nginx, sudo, ...). `tailscale.nix` is only the daemon's impermanence (`/var/lib/tailscale` bind mount + tmpfiles rule); certificate provisioning is a separate package. Registered in `components/packageconfig/default.nix`. |
+| `components/custompackages/` | Software this repo **provides**, as opposed to `packageconfig/` which only configures packages nixpkgs ships. Each module owns (or extends) a `services.<name>`/`programs.<name>` namespace and is enabled by a host setting that option (see the custom package convention below). Members: `audio_sink.nix` (`services.audiosink.enable`, ROC-over-PipeWire receiver), `tailscale_cert.nix` (the `services.tailscale.provisionCert` option: the `tailscale-cert-sync` oneshot+timer, the `tailscalecert` group, the `/nix/managed-state` cert path default, the nginx glue — group membership plus `after`/`requires` — and the `code-server-proxy`/`ollama-proxy` vhosts that publish those services over the cert), and `cli/` (custom commands on `$PATH`). Registered in `components/custompackages/default.nix`. |
 | `components/customcommands/` | Defines custom CLI commands (`nixos-update`, `setup-autounlock`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`). |
 | `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `test_tpm_unlock.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence, disko and lanzaboote modules from `flake.lock` (see below). lzbt is not in nixpkgs, so the VM stubs `boot.lanzaboote.package`: qemu boots with `-kernel` and never runs the install hook. |
 | `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
@@ -118,6 +118,14 @@ Rules:
 - **Register it** in `components/custompackages/default.nix`.
 - A custom package that is a long-running service with its own endpoints belongs here; a
   CLI utility that only lands on `$PATH` belongs in `components/customcommands/`.
+- **Move the dependent *bits*, not the dependent modules.** `tailscale_cert.nix` owns
+  `services.tailscale.provisionCert` and everything that is only about serving that
+  certificate: the sync unit, the group, the path default, and the TLS vhosts that
+  publish a service over it. A service that needs the certificate keeps the rest of its
+  configuration in `packageconfig/` and contributes only its vhost, so
+  `code_server.nix`/`ollama.nix` stay in `packageconfig/` while their
+  `code-server-proxy`/`ollama-proxy` vhosts live here. Nothing outside
+  `custompackages/` references `provisionCert`.
 
 ### Full list of `installconfig.*` options
 
@@ -156,7 +164,9 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `services.audiosink.en
   gather a baseline, then validate any diff by running the tests
   (`nix-build ./components/test/test_*.nix`) — see Build / test harnesses below.
 - **Add a service/tool:** create `components/packageconfig/<name>.nix` in the module
-  shape above and add it to `components/packageconfig/default.nix`.
+  shape above and add it to `components/packageconfig/default.nix`. If it ships its own
+  code/artifacts or owns a `services.<name>` option, it is a custom package — put it in
+  `components/custompackages/` instead.
 - **Add hardware support:** create `components/hardware/<name>.nix` and add it to
   `components/hardware/default.nix`.
 - **Add a host:** create `hosts/<name>.nix` (plain config, no guard, no `common.nix`

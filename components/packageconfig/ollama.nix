@@ -4,11 +4,10 @@
   ...
 }:
 
-let
-  certPath = "${config.services.tailscale.provisionCert.path}/tailscale.crt";
-  keyPath = "${config.services.tailscale.provisionCert.path}/tailscale.key";
-in
 {
+  # The TLS front-end that publishes this service over the tailscale
+  # certificate lives with the certificate it consumes, in
+  # components/custompackages/tailscale_cert.nix.
   config = lib.mkMerge [
     ({
       services.ollama = {
@@ -34,43 +33,5 @@ in
         }
       ];
     })
-
-    (lib.mkIf
-      (
-        config.services.ollama.enable
-        && config.services.tailscale.enable
-        && config.services.tailscale.provisionCert.enable
-        && config.services.nginx.enable
-      )
-      {
-        # Configure Nginx
-        services.nginx = {
-          virtualHosts."ollama-proxy" = {
-            # Listen on port 11433 with SSL enabled
-            listen = [
-              {
-                # TODO: bind only to tailscale nic
-                addr = "0.0.0.0";
-                port = 11433;
-                ssl = true;
-              }
-            ];
-
-            onlySSL = true;
-            sslCertificate = certPath;
-            sslCertificateKey = keyPath;
-
-            # Route incoming 11433 requests to localhost:11434
-            locations."/" = {
-              proxyPass = "http://127.0.0.1:11434";
-              proxyWebsockets = true;
-              extraConfig = ''
-                proxy_set_header Host localhost:11434;
-              '';
-            };
-          };
-        };
-      }
-    )
   ];
 }
