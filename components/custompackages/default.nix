@@ -10,5 +10,6 @@
     ./cli
     ./audio_sink.nix
     ./tailscale_cert.nix
+    ./tpm_unlock
   ];
 }

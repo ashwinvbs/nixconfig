@@ -35,7 +35,7 @@ pk_pem="$pki_bundle/keys/PK/PK.pem"
 # .pcrlockPolicy points the tool at this path instead.
 pcrlock_policy="/nix/managed-state/var/lib/systemd/pcrlock.json"
 # Must match boot.lanzaboote.measuredBoot.pcrs in
-# components/hardware/lanzaboote.nix. A policy that covers less than this is a
+# components/custompackages/tpm_unlock/default.nix. A policy that covers less than this is a
 # degraded policy, not a weaker-but-fine one.
 required_pcrs=(4 7)
 # Not on PATH: systemd ships it in lib/systemd, not bin.

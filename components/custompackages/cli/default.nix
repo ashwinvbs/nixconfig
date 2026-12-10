@@ -27,24 +27,6 @@ let
     '';
   };
 
-  # Brings a machine from "keys not enrolled" to "volume unsealed by the TPM",
-  # doing only what its current state allows. The script body is a separate
-  # file because it is long and mostly state machine; its header lists the
-  # states and exit codes.
-  setup-autounlock = pkgs.writeShellApplication {
-    name = "setup-autounlock";
-    runtimeInputs = [
-      pkgs.coreutils
-      pkgs.cryptsetup
-      pkgs.jq
-      pkgs.openssl
-      pkgs.sbctl
-      pkgs.systemd
-      pkgs.util-linux
-    ];
-    text = builtins.readFile ./setup_autounlock.sh;
-  };
-
   debug-kernel-interrupts = pkgs.writeShellApplication {
     name = "debug-kernel-interrupts";
     runtimeInputs = [
@@ -108,7 +90,6 @@ in
 {
   config.environment.systemPackages = with pkgs; [
     nixos-update
-    setup-autounlock
     debug-kernel-interrupts
     fw-setchargelimit
     reboot-to-firmware
