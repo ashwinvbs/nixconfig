@@ -137,6 +137,7 @@ let
           proxy_ssl_name ${r.remote.hostname};
           proxy_ssl_verify on;
           proxy_ssl_trusted_certificate ${toString config.security.pki.caBundle};
+          proxy_ssl_verify_depth 5;
 
           # Transparency: method, path, query and body pass through unchanged,
           # and responses stream without buffering.
