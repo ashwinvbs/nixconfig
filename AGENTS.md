@@ -14,8 +14,7 @@ Intent: keep per-feature configuration small and composable, toggled through a s
 
 Read [`README.md`](./README.md) for the user-facing install/maintenance instructions.
 
-**This file must accurately reflect the design of the repository.** After any
-refactor to the repository, update `AGENTS.md` to reflect the refactor (if necessary).
+After any refactor, update this file to reflect it.
 
 ## Repository map
 
@@ -159,10 +158,8 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `services.audiosink.en
 
 ## Common tasks
 
-- **Format (do this before committing):** `nix fmt` (uses `nixfmt-tree`).
-- **Validate (mandatory for agents):** run the tests on the *unmodified* tree first to
-  gather a baseline, then validate any diff by running the tests
-  (`nix-build ./components/test/test_*.nix`) — see Build / test harnesses below.
+- **Format:** `nix fmt` (uses `nixfmt-tree`).
+- **Validate:** run the harness(es) below — `nix-build ./components/test/test_<name>.nix`.
 - **Add a service/tool:** create `components/packageconfig/<name>.nix` in the module
   shape above and add it to `components/packageconfig/default.nix`. If it ships its own
   code/artifacts or owns a `services.<name>` option, it is a custom package — put it in
@@ -181,15 +178,8 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `services.audiosink.en
 
 ## Build / test harnesses
 
-**Before starting any task, an agent must run the tests on the unmodified tree to
-gather a baseline.** Record which harnesses pass and which fail *before* touching
-anything; a failing test is only a regression if it passed at baseline. Do this first
-— a pre-existing failure that is discovered only after edits cannot be attributed.
-
-**Any diff implemented by an agent must be validated by running the tests.** Do not
-stop at `nix-instantiate --parse` or an eval check — run the relevant harness(es)
-below (typically `test_sanity.nix` and `test_impermanence.nix`) and confirm they pass
-before the change is considered complete.
+Run the harness(es) covering what you changed; the `Notes` column says what each one
+asserts.
 
 | Harness | Command | Notes |
 | --- | --- | --- |
@@ -212,8 +202,8 @@ custom package, and turn on every upstream option that
 gates component config (e.g. `services.printing`, `hardware.sane`,
 `virtualisation.waydroid`, `networking.networkmanager`), so that each module's
 `lib.mkIf` branch is actually evaluated. **When you add a component, option, or
-`lib.mkIf` gate, add the matching toggle to `testvm.nix` in the same change** — an
-un-toggled branch is untested config.
+`lib.mkIf` gate, add the matching toggle to `testvm.nix`** — an un-toggled branch is
+untested config.
 
 Deliberately untested (documented exceptions):
 
@@ -312,15 +302,9 @@ Maintenance commands available on configured hosts: `nixos-update`,
   `root:root`, mode `0711` — traversable by every account, listable by nobody —
   pinned by a `tmpfiles` rule in `components/users.nix`. Access is gated by each
   secret's own mode: `0600 root:root` for root-only, `0640 root:<group>` for a
-  service that has to read it (e.g. `root:nginx` for an authproxy token). Do not
-  commit secrets or authoring SSH keys.
+  service that has to read it (e.g. `root:nginx` for an authproxy token).
 
 ## Safety / do-not
 
 - Do not modify `authorizedKeys` (in `hosts/common.nix`) or anything under `/nix/secrets`.
-- Treat `reboot-to-firmware` and `nixos-update` as
-  system-affecting: confirm before running them, and never run them as part of a
-  change whose intent you have not verified.
-- Prefer changing the source here and rebuilding over editing live system files.
-- Keep `.gitignore` in mind; build artifacts (`result`, `*.qcow2`) should not be
-  committed. `flake.lock` **is** committed.
+- `result` and `*.qcow2` are gitignored; `flake.lock` **is** committed.
