@@ -12,10 +12,8 @@ let
   csUser = config.services.code-server.user;
   csGroup = config.services.code-server.group;
   csHome = config.users.users.${csUser}.home;
-  runtimeDir = "/run/${csUser}";
   configDir = "${csHome}/.config/code-server";
   configFile = "${configDir}/config.yaml";
-  welcomeFile = "${runtimeDir}/ssh-welcome";
 in
 {
   # The TLS front-end that publishes this service over the tailscale
@@ -61,20 +59,7 @@ in
 
         chown -R ${csUser}:${csGroup} "${configDir}"
         chmod 600 "${configFile}"
-
-        # 3. Write the banner to the directory NixOS already created for us (${runtimeDir})
-        echo -e "\n\033[1;34m====================================================\033[0m" > "${welcomeFile}"
-        echo -e "\033[1;32m🚀 code-server IDE is ready!\033[0m" >> "${welcomeFile}"
-        echo -e "\033[1;37mURL:      http://${config.networking.hostName}:8000\033[0m" >> "${welcomeFile}"
-        echo -e "\033[1;37mPassword: $PASSWORD\033[0m" >> "${welcomeFile}"
-        echo -e "\033[1;34m====================================================\033[0m\n" >> "${welcomeFile}"
       '';
     };
-
-    environment.interactiveShellInit = ''
-      if [ "$USER" = "${csUser}" ] && [ -f "${welcomeFile}" ]; then
-        cat "${welcomeFile}"
-      fi
-    '';
   };
 }

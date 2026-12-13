@@ -10,6 +10,7 @@
     ./cli
     ./audio_sink.nix
     ./authproxy
+    ./code-server-banner
     ./tailscale_cert.nix
     ./tpm_unlock
   ];
