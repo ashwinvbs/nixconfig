@@ -10,7 +10,7 @@
 # every rebuild re-signs with them.
 #
 # Measured boot and TPM unsealing are a separate package —
-# components/custompackages/tpm_unlock/default.nix. Nothing here needs it.
+# components/custompackages/tpm-unlock/default.nix. Nothing here needs it.
 {
   config,
   lib,
@@ -31,7 +31,7 @@
       settings.editor = false;
 
       # One UKI per generation is ~65 MB (kernel + initrd). Measured boot
-      # (components/custompackages/tpm_unlock) caps this at 4 generations —
+      # (components/custompackages/tpm-unlock) caps this at 4 generations —
       # systemd-pcrlock refuses more — and the same limit keeps the ESP
       # comfortable, so it is set unconditionally.
       configurationLimit = 4;

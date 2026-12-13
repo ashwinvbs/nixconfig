@@ -17,14 +17,14 @@
     ./autoupgrade.nix
     ./bash.nix
     ./chromium.nix
-    ./code_server.nix
+    ./code-server.nix
     ./devtools.nix
     ./firefox.nix
     ./git.nix
     ./gnome.nix
-    ./initrd_ssh.nix
+    ./initrd-ssh.nix
     ./libvirt.nix
-    ./misc_impermanence.nix
+    ./misc-impermanence.nix
     ./nginx.nix
     ./nix.nix
     ./ollama.nix
@@ -33,7 +33,7 @@
     ./tailscale.nix
     ./tmux.nix
     ./tzupdate.nix
-    ./virtual_camera.nix
+    ./virtual-camera.nix
     ./waydroid.nix
   ];
 }

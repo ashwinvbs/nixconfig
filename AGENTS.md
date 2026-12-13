@@ -25,11 +25,11 @@ After any refactor, update this file to reflect it.
 | `components/default.nix` | Aggregates `base.nix`, `users.nix`, `workstation.nix`, `custompackages/`, `hardware/`, `packageconfig/`. **Register new component dirs here.** |
 | `components/base.nix` | Baseline system: boot, `resolved` DNS, timezone, `autoUpgrade`, openssh, tailscale, git, tmux, `mutableUsers = false`. |
 | `components/workstation.nix` | Desktop extras behind `installconfig.workstationComponents` (GNOME, flatpak, chromium, graphics, qmk, steam-hw, spice). |
-| `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk + partitioning (`disk.nix`: the `installconfig.hardware.disk.{id,systemluks}` options, the disko GPT/filesystems/swap/LUKS config, and the impermanence tmpfs root; disko generates `fileSystems`/`swapDevices`/`boot.initrd.luks.devices`), `fwupd`, `fstrim`, the Secure Boot boot path (`lanzaboote.nix`: lanzaboote installed through `boot.loader.external`, one signed UKI per generation, boot menu editor off, `configurationLimit = 4`, `pkiBundle = /var/lib/sbctl`, and the `/var/lib/sbctl` persistence — measured boot is a separate package, `components/custompackages/tpm_unlock/`), host-platform config (`hostplatform.nix`: EFI variable access, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
-| `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code_server, ollama, tailscale, libvirt, waydroid, nginx, sudo, ...). `tailscale.nix` is only the daemon's impermanence (`/var/lib/tailscale` bind mount + tmpfiles rule); certificate provisioning is a separate package. Registered in `components/packageconfig/default.nix`. |
-| `components/custompackages/` | Software this repo **provides**, as opposed to `packageconfig/` which only configures packages nixpkgs ships. Each module owns (or extends) a `services.<name>`/`programs.<name>` namespace and is enabled by a host setting that option (see the custom package convention below). Members: `audio_sink.nix` (`services.audiosink.enable`, ROC-over-PipeWire receiver), `tailscale_cert.nix` (the `services.tailscale.provisionCert` option: the `tailscale-cert-sync` oneshot+timer, the `tailscalecert` group, the `/nix/managed-state` cert path default, the nginx glue — group membership plus `after`/`requires` — and the `code-server-proxy`/`ollama-proxy` vhosts that publish those services over the cert), `tpm_unlock/default.nix` (measured boot: `boot.lanzaboote.measuredBoot` on with `pcrs = [ 4 7 ]`, `pcrlockPolicy = /nix/managed-state/var/lib/systemd/pcrlock.json`, the `/var/lib/pcrlock.d` persistence, and the `setup-autounlock` command with its script — gated on `boot.lanzaboote.enable`, since `lzbt` writes the PCR 4 predictions), `authproxy/` (`services.authproxy.enable`: a loopback egress proxy that injects API credentials — one generated nginx vhost per remote, the `auth.js` njs guard, the generated `remotes.json`, and the `<name>.localhost` hosts entries; the upstream leg is always https with `proxy_ssl_verify`, there is deliberately no cleartext option), `code-server-banner/` (the login banner printed from `environment.interactiveShellInit` in the service user's ssh sessions — resolves the tailnet FQDN from `tailscale status` at login, so a late VPN or a rename cannot leave a stale URL, and reads the password out of the `config.yaml` the unit writes; everything else is derived from `services.code-server`; it is gated on that service and `services.tailscale`, and has no option of its own), and `cli/` (custom commands on `$PATH`). Registered in `components/custompackages/default.nix`. |
-| `components/custompackages/cli/` | Custom CLI commands, installed on `$PATH` (`nixos-update`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`, `goose-session`). Long-form script bodies live beside the module (`setup_autounlock.sh`, `test-nixconfig.sh`, `goose-session.sh`). `goose-session` opens the goose session named after the working directory's physical path (`<dirname>-<sha256 prefix>`), resuming it (with its history) if it exists and creating it otherwise. |
-| `components/test/` | VM-based tests: `test_sanity.nix`, `test_impermanence.nix`, `test_tpm_unlock.nix`, `test_authproxy.nix`, `test_goose_session.nix`, `test_code_server_banner.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence, disko and lanzaboote modules from `flake.lock` (see below). lzbt is not in nixpkgs, so the VM stubs `boot.lanzaboote.package`: qemu boots with `-kernel` and never runs the install hook. |
+| `components/hardware/` | GPU drivers (`gpu.nix`: `installconfig.hardware.gpu`, list of `intel`/`amd`), CPU (`cpu.nix`: `installconfig.hardware.cpu`, single `intel`/`amd`), disk + partitioning (`disk.nix`: the `installconfig.hardware.disk.{id,systemluks}` options, the disko GPT/filesystems/swap/LUKS config, and the impermanence tmpfs root; disko generates `fileSystems`/`swapDevices`/`boot.initrd.luks.devices`), `fwupd`, `fstrim`, the Secure Boot boot path (`lanzaboote.nix`: lanzaboote installed through `boot.loader.external`, one signed UKI per generation, boot menu editor off, `configurationLimit = 4`, `pkiBundle = /var/lib/sbctl`, and the `/var/lib/sbctl` persistence — measured boot is a separate package, `components/custompackages/tpm-unlock/`), host-platform config (`hostplatform.nix`: EFI variable access, aarch64 binfmt emulation on x86_64), printing/scanning. Registered in `components/hardware/default.nix`. |
+| `components/packageconfig/` | One module per service/tool area (git, nix, gnome, firefox, chromium, code-server, ollama, tailscale, libvirt, waydroid, nginx, sudo, ...). `tailscale.nix` is only the daemon's impermanence (`/var/lib/tailscale` bind mount + tmpfiles rule); certificate provisioning is a separate package. Registered in `components/packageconfig/default.nix`. |
+| `components/custompackages/` | Software this repo **provides**, as opposed to `packageconfig/` which only configures packages nixpkgs ships. Each module owns (or extends) a `services.<name>`/`programs.<name>` namespace and is enabled by a host setting that option (see the custom package convention below). Members: `audio-sink.nix` (`services.audiosink.enable`, ROC-over-PipeWire receiver), `tailscale-cert.nix` (the `services.tailscale.provisionCert` option: the `tailscale-cert-sync` oneshot+timer, the `tailscalecert` group, the `/nix/managed-state` cert path default, the nginx glue — group membership plus `after`/`requires` — and the `code-server-proxy`/`ollama-proxy` vhosts that publish those services over the cert), `tpm-unlock/default.nix` (measured boot: `boot.lanzaboote.measuredBoot` on with `pcrs = [ 4 7 ]`, `pcrlockPolicy = /nix/managed-state/var/lib/systemd/pcrlock.json`, the `/var/lib/pcrlock.d` persistence, and the `setup-autounlock` command with its script — gated on `boot.lanzaboote.enable`, since `lzbt` writes the PCR 4 predictions), `authproxy/` (`services.authproxy.enable`: a loopback egress proxy that injects API credentials — one generated nginx vhost per remote, the `auth.js` njs guard, the generated `remotes.json`, and the `<name>.localhost` hosts entries; the upstream leg is always https with `proxy_ssl_verify`, there is deliberately no cleartext option), `code-server-banner/` (the login banner printed from `environment.interactiveShellInit` in the service user's ssh sessions — resolves the tailnet FQDN from `tailscale status` at login, so a late VPN or a rename cannot leave a stale URL, and reads the password out of the `config.yaml` the unit writes; everything else is derived from `services.code-server`; it is gated on that service and `services.tailscale`, and has no option of its own), and `cli/` (custom commands on `$PATH`). Registered in `components/custompackages/default.nix`. |
+| `components/custompackages/cli/` | Custom CLI commands, installed on `$PATH` (`nixos-update`, `ssh-forward`, `ssh-keepalive`, `reboot-to-firmware`, `debug-kernel-interrupts`, `test-nixconfig`, `fw-setchargelimit`, `goose-session`). Long-form script bodies live beside the module (`setup-autounlock.sh`, `test-nixconfig.sh`, `goose-session.sh`). `goose-session` opens the goose session named after the working directory's physical path (`<dirname>-<sha256 prefix>`), resuming it (with its history) if it exists and creating it otherwise. |
+| `components/test/` | VM-based tests: `test-sanity.nix`, `test-impermanence.nix`, `test-tpm-unlock.nix`, `test-authproxy.nix`, `test-goose-session.nix`, `test-code-server-banner.nix`, and `testvm.nix` — a synthetic `testing` host that imports `components/` (not `hosts/`) and pulls the impermanence, disko and lanzaboote modules from `flake.lock` (see below). lzbt is not in nixpkgs, so the VM stubs `boot.lanzaboote.package`: qemu boots with `-kernel` and never runs the install hook. |
 | `components/users.nix` | Declares users + impermanence persistence + admin groups via `installconfig.users.<name>` (suboptions: `fullname`, `passprefix`, `isAdmin`, `persist`). e.g. `installconfig.users.ashwin = { isAdmin = true; };`. |
 | `installer/` | `installer-image.nix` builds the install ISO and the one-shot `setupnixos <host>` helper: `disko --mode destroy,format,mount --flake github:ashwinvbs/nixconfig#<host>` (layout from `components/hardware/disk.nix`; LUKS passphrase prompted by disko) → `sbctl create-keys` in the target (lzbt refuses unsigned artifacts, and `nixos-install` runs the bootloader hook chrooted), copied to `/nix/state/var/lib/sbctl` because `/` is a tmpfs at boot → `nixos-install --no-root-passwd --no-channel-copy --flake …#<host>` → the pcrlock components that hook wrote (`/var/lib/pcrlock.d/630-bootloader.pcrlock.d`, `635-lanzaboote.pcrlock.d`) copied to `/nix/state/var/lib/pcrlock.d`, because only `lzbt` writes them and it does not run again until the first rebuild → runs the generated `system.build.setupPasswords` (from `components/users.nix`; one prompt per `installconfig.users` entry, empty input skips). The script body lives in `installer/setupnixos.sh` (wired up by `installer-image.nix`). |
 | `embedded/raspi4/`, `embedded/pinephone/` | Standalone flakes for SBC targets. |
@@ -82,7 +82,7 @@ Rules and conventions:
 - **Always gate feature config behind an `installconfig.*` option**; rarely enable
   things unconditionally. Use `lib.mkIf` for one toggle and `lib.mkMerge` when a module
   reacts to several (see `components/packageconfig/devtools.nix`,
-  `misc_impermanence.nix`).
+  `misc-impermanence.nix`).
 - Use `lib.mkDefault` / `lib.mkForce` deliberately when another layer may also set the
   same option (see `base.nix`, `workstation.nix`).
 - **Register the module** by adding its path to the `imports` list in the relevant
@@ -120,12 +120,12 @@ Rules:
 - **Register it** in `components/custompackages/default.nix`.
 - A custom package that is a long-running service with its own endpoints belongs here; a
   CLI utility that only lands on `$PATH` belongs in `components/custompackages/cli/`.
-- **Move the dependent *bits*, not the dependent modules.** `tailscale_cert.nix` owns
+- **Move the dependent *bits*, not the dependent modules.** `tailscale-cert.nix` owns
   `services.tailscale.provisionCert` and everything that is only about serving that
   certificate: the sync unit, the group, the path default, and the TLS vhosts that
   publish a service over it. A service that needs the certificate keeps the rest of its
   configuration in `packageconfig/` and contributes only its vhost, so
-  `code_server.nix`/`ollama.nix` stay in `packageconfig/` while their
+  `code-server.nix`/`ollama.nix` stay in `packageconfig/` while their
   `code-server-proxy`/`ollama-proxy` vhosts live here. Nothing outside
   `custompackages/` references `provisionCert`.
 
@@ -140,7 +140,7 @@ Rules:
 | `installconfig.hardware.cpu` | `components/hardware/cpu.nix` |
 | `installconfig.devtools` | `components/packageconfig/devtools.nix` |
 | `installconfig.godotdev` | `components/packageconfig/devtools.nix` |
-| `installconfig.enableVirtualCamera` | `components/packageconfig/virtual_camera.nix` |
+| `installconfig.enableVirtualCamera` | `components/packageconfig/virtual-camera.nix` |
 | `installconfig.users` | `components/users.nix` |
 | `installconfig.hardware.disk.id` | `components/hardware/disk.nix` |
 | `installconfig.hardware.disk.systemluks` | `components/hardware/disk.nix` (default `true`) |
@@ -149,12 +149,15 @@ Not `installconfig.*` (custom packages expose their own namespace):
 
 | Option | Module |
 | --- | --- |
-| `services.audiosink.enable` | `components/custompackages/audio_sink.nix` |
+| `services.audiosink.enable` | `components/custompackages/audio-sink.nix` |
 
 Style: option names are **camelCase** (no underscores), matching upstream NixOS
 conventions; brand/acronym tokens stay lowercase and unsplit (`devtools`, `godotdev`,
 and enum values like `intel`/`amd` in `installconfig.hardware.gpu`). Grouping is still split:
-GPU options live under `installconfig.hardware.*`, everything else is flat. Don't rename
+GPU options live under `installconfig.hardware.*`, everything else is flat. File and
+directory names use dashes, never underscores (`code-server.nix`, `tpm-unlock/`,
+`test-tpm-unlock.nix`) — both characters are equally portable, so this is house style
+rather than a POSIX rule. Don't rename
 options without updating every call site — `hosts/common.nix`, `hosts/<name>.nix`,
 `components/test/testvm.nix`,
 and the embedded flakes (`embedded/raspi4/flake.nix` uses `services.audiosink.enable`).
@@ -162,7 +165,7 @@ and the embedded flakes (`embedded/raspi4/flake.nix` uses `services.audiosink.en
 ## Common tasks
 
 - **Format:** `nix fmt` (uses `nixfmt-tree`).
-- **Validate:** run the harness(es) below — `nix-build ./components/test/test_<name>.nix`.
+- **Validate:** run the harness(es) below — `nix-build ./components/test/test-<name>.nix`.
 - **Add a service/tool:** create `components/packageconfig/<name>.nix` in the module
   shape above and add it to `components/packageconfig/default.nix`. If it ships its own
   code/artifacts or owns a `services.<name>` option, it is a custom package — put it in
@@ -188,12 +191,12 @@ asserts.
 | --- | --- | --- |
 | Format | `nix fmt` | `nixfmt-tree` from `flake.nix`. |
 | Quick VM | `test-nixconfig [path]` | Builds and runs a throwaway VM from a config file or a dir containing `default.nix` (defaults to `.`). |
-| Sanity Test | `nix-build ./components/test/test_sanity.nix` | `runNixOSTest`; expects `google-chrome-stable`. Pins nixpkgs `nixos-26.11`. |
-| TPM auto-unlock | `nix-build ./components/test/test_tpm_unlock.nix` | `runNixOSTest` with `virtualisation.tpm.enable` (swtpm). Runs `components/custompackages/tpm_unlock/setup_autounlock.sh` against a loopback LUKS volume: one token enrolled, passphrase slot untouched, re-sealing idempotent, `--dry-run` inert, wipe removes the token, bad passphrase rejected before the header is touched. It does **not** assert that the TPM actually unseals (swtpm's policy-session handling is unreliable under qemu) — confirm that on hardware at first boot |
-| authproxy | `nix-build ./components/test/test_authproxy.nix` | `runNixOSTest` with a TLS mock upstream (a throwaway CA added through `security.pki.certificateFiles`, so `proxy_ssl_verify` is exercised); imports the authproxy module directly rather than `testvm.nix`. Asserts credential injection, `Host` rewrite, path/query preservation, client-credential stripping, `421` for unknown hosts, `500` with the upstream never contacted for an unreadable or newline-bearing token, `502` for a dead upstream, `3xx` pass-through, chunked streaming, and an access log with neither the query string nor the token. |
-| Impermanence Test | `nix-build ./components/test/test_impermanence.nix` | `runNixOSTest`; two nodes (impermanence on vs off); asserts owner/group/mode of every persisted directory match. On the reference node each directory must be created by its owning service/client app (`mkdir` forbidden). Pins nixpkgs `nixos-26.11`. |
-| goose-session | `nix-build ./components/test/test_goose_session.nix` | Build-time check (no VM): builds the real wrapper from `components/custompackages/cli` and runs it against a stub `goose` that keeps a session list in a temp dir. Asserts the name is derived from the physical path (a symlink to a directory resumes the same session, another directory gets its own), that an unknown name is created with `--name`, and that a known name is resumed with `--resume --name --history`. |
-| code-server banner | `nix-build ./components/test/test_code_server_banner.nix` | Build-time check (no VM): evaluates `components/custompackages/code-server-banner` (twice — with and without the https vhost) and runs the resulting banner against a stub `tailscale`. Asserts a named node yields `https://<tailnet name>/` with the trailing dot stripped, the name is used regardless of `BackendState`, a nameless status falls back to `http://<hostname>:<port>` (as do a missing binary and the no-vhost instance), a missing `config.yaml` degrades instead of failing the login, the shell init is sourced directly to prove it stays silent without `$SSH_CONNECTION` or for another user, and neither the package nor the shell init exists without tailscale or without code-server. |
+| Sanity Test | `nix-build ./components/test/test-sanity.nix` | `runNixOSTest`; expects `google-chrome-stable`. Pins nixpkgs `nixos-26.11`. |
+| TPM auto-unlock | `nix-build ./components/test/test-tpm-unlock.nix` | `runNixOSTest` with `virtualisation.tpm.enable` (swtpm). Runs `components/custompackages/tpm-unlock/setup-autounlock.sh` against a loopback LUKS volume: one token enrolled, passphrase slot untouched, re-sealing idempotent, `--dry-run` inert, wipe removes the token, bad passphrase rejected before the header is touched. It does **not** assert that the TPM actually unseals (swtpm's policy-session handling is unreliable under qemu) — confirm that on hardware at first boot |
+| authproxy | `nix-build ./components/test/test-authproxy.nix` | `runNixOSTest` with a TLS mock upstream (a throwaway CA added through `security.pki.certificateFiles`, so `proxy_ssl_verify` is exercised); imports the authproxy module directly rather than `testvm.nix`. Asserts credential injection, `Host` rewrite, path/query preservation, client-credential stripping, `421` for unknown hosts, `500` with the upstream never contacted for an unreadable or newline-bearing token, `502` for a dead upstream, `3xx` pass-through, chunked streaming, and an access log with neither the query string nor the token. |
+| Impermanence Test | `nix-build ./components/test/test-impermanence.nix` | `runNixOSTest`; two nodes (impermanence on vs off); asserts owner/group/mode of every persisted directory match. On the reference node each directory must be created by its owning service/client app (`mkdir` forbidden). Pins nixpkgs `nixos-26.11`. |
+| goose-session | `nix-build ./components/test/test-goose-session.nix` | Build-time check (no VM): builds the real wrapper from `components/custompackages/cli` and runs it against a stub `goose` that keeps a session list in a temp dir. Asserts the name is derived from the physical path (a symlink to a directory resumes the same session, another directory gets its own), that an unknown name is created with `--name`, and that a known name is resumed with `--resume --name --history`. |
+| code-server banner | `nix-build ./components/test/test-code-server-banner.nix` | Build-time check (no VM): evaluates `components/custompackages/code-server-banner` (twice — with and without the https vhost) and runs the resulting banner against a stub `tailscale`. Asserts a named node yields `https://<tailnet name>/` with the trailing dot stripped, the name is used regardless of `BackendState`, a nameless status falls back to `http://<hostname>:<port>` (as do a missing binary and the no-vhost instance), a missing `config.yaml` degrades instead of failing the login, the shell init is sourced directly to prove it stays silent without `$SSH_CONNECTION` or for another user, and neither the package nor the shell init exists without tailscale or without code-server. |
 | Base VM for test | `nix-build '<nixpkgs/nixos>' -A vm -I nixpkgs=channel:nixos-26.11 -I nixos-config=./components/test/testvm.nix` | Boots the full config with all `installconfig.*` toggles on (see the coverage contract below). |
 | Build a host (flake) | `nix build .#nixosConfigurations.<host>.config.system.build.toplevel` | Evaluates the same modules with `networking.hostName` pinned; does not touch the running system. |
 | Installer ISO | `nix-build '<nixpkgs/nixos>' -A config.system.build.isoImage -I nixos-config=installer/installer-image.nix` | Produces the install medium. |
@@ -214,8 +217,8 @@ Deliberately untested (documented exceptions):
 
 - **ssh-in-initrd is not tested** — `boot.initrd.network.ssh.enable` is *not* set, because
   enabling it forces `networking.networkmanager.enable = lib.mkForce false`
-  (see `components/packageconfig/initrd_ssh.nix`). **NetworkManager coverage is
-  prioritized over ssh-in-initrd.** Thus `initrd_ssh.nix` is only exercised by a host
+  (see `components/packageconfig/initrd-ssh.nix`). **NetworkManager coverage is
+  prioritized over ssh-in-initrd.** Thus `initrd-ssh.nix` is only exercised by a host
   that actually enables initrd SSH (no current machine does).
 - **`!installconfig.workstationComponents` branches** (`autoupgrade.nix`) and the
   `networking.hostName`-specific blocks in `hosts/*.nix` (`nuc`/`rig`/`fw`) cannot both be
@@ -270,7 +273,7 @@ Maintenance commands available on configured hosts: `nixos-update`,
   bootloader step and stays on its current generation. The keys are used on **every**
   rebuild, not just at enrollment, so losing them means re-creating and re-enrolling from
   UEFI setup mode.
-- **TPM unsealing is a separate package** (`components/custompackages/tpm_unlock/`), which
+- **TPM unsealing is a separate package** (`components/custompackages/tpm-unlock/`), which
   owns `boot.lanzaboote.measuredBoot`. It is only meaningful with lanzaboote enabled:
   `lzbt` is what writes the PCR 4 predictions. `/var/lib/pcrlock.d` is persisted for the
   630/635 pcrlock components (the PCR 4 predictions, written only by `lzbt`). The policy

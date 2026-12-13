@@ -1,4 +1,4 @@
-# To execute test, use the following command: nix-build ./test_impermanence.nix
+# To execute test, use the following command: nix-build ./test-impermanence.nix
 # Ref: https://nix.dev/tutorials/nixos/integration-testing-using-virtual-machines.html
 
 let

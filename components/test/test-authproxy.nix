@@ -10,7 +10,7 @@
 # also pins proxy_ssl_verify: a mock with an untrusted certificate would fail
 # the handshake instead of quietly working.
 #
-# To execute: nix-build ./components/test/test_authproxy.nix
+# To execute: nix-build ./components/test/test-authproxy.nix
 let
   nixpkgs = fetchTarball "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
   pkgs = import nixpkgs {

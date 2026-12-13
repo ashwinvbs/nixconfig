@@ -1,4 +1,4 @@
-# To execute test, use the following command: nix-build ./test_sanity.nix
+# To execute test, use the following command: nix-build ./test-sanity.nix
 # Ref: https://nix.dev/tutorials/nixos/integration-testing-using-virtual-machines.html
 
 let

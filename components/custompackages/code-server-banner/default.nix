@@ -11,7 +11,7 @@ let
   # rather than duplicated here — the password is read out of the config.yaml
   # the unit writes, and the URL depends on whether nginx publishes the service
   # over the tailscale certificate (that vhost lives in
-  # components/custompackages/tailscale_cert.nix).
+  # components/custompackages/tailscale-cert.nix).
   csUser = config.services.code-server.user;
   csHome = config.users.users.${csUser}.home;
 
@@ -32,7 +32,7 @@ let
       CODE_SERVER_PORT = toString config.services.code-server.port;
       CODE_SERVER_HTTPS = if httpsUrl then "1" else "0";
     };
-    text = builtins.readFile ./code_server_banner.sh;
+    text = builtins.readFile ./code-server-banner.sh;
   };
 in
 {

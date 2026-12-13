@@ -15,7 +15,7 @@
 #   - a missing tailscale binary, or a missing config.yaml, degrades instead of
 #     failing the login
 #
-# To execute: nix-build ./components/test/test_code_server_banner.nix
+# To execute: nix-build ./components/test/test-code-server-banner.nix
 
 let
   nixpkgs = fetchTarball "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";

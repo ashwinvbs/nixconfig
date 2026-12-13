@@ -1,4 +1,4 @@
-# Exercises the TPM side of components/custompackages/tpm_unlock/setup_autounlock.sh: sealing a LUKS
+# Exercises the TPM side of components/custompackages/tpm-unlock/setup-autounlock.sh: sealing a LUKS
 # volume key to a PCR policy, proving it unseals through the same code path the
 # initrd uses, proving it stops unsealing when the PCR moves, and that the
 # passphrase slot is never touched.
@@ -7,7 +7,7 @@
 # loopback file, which the script treats as a test target and seals without the
 # Secure Boot precondition that applies to a real system volume.
 #
-#   nix-build ./components/test/test_tpm_unlock.nix
+#   nix-build ./components/test/test-tpm-unlock.nix
 
 let
   nixpkgs = fetchTarball "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";
@@ -26,7 +26,7 @@ let
       pkgs.systemd
       pkgs.util-linux
     ];
-    text = builtins.readFile ../../components/custompackages/tpm_unlock/setup_autounlock.sh;
+    text = builtins.readFile ../../components/custompackages/tpm-unlock/setup-autounlock.sh;
   };
 in
 pkgs.testers.runNixOSTest {

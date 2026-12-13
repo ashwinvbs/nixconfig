@@ -10,7 +10,7 @@
 #   - a known name is resumed with --resume --name --history, so the previous
 #     messages are shown
 #
-# To execute: nix-build ./components/test/test_goose_session.nix
+# To execute: nix-build ./components/test/test-goose-session.nix
 
 let
   nixpkgs = fetchTarball "https://channels.nixos.org/nixos-26.11/nixexprs.tar.xz";

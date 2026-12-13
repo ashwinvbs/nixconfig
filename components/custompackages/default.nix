@@ -8,10 +8,10 @@
   # be. See AGENTS.md, "The custom package convention".
   imports = [
     ./cli
-    ./audio_sink.nix
+    ./audio-sink.nix
     ./authproxy
     ./code-server-banner
-    ./tailscale_cert.nix
-    ./tpm_unlock
+    ./tailscale-cert.nix
+    ./tpm-unlock
   ];
 }

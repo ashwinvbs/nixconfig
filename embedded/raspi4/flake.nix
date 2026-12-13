@@ -208,7 +208,7 @@
               nixpkgs.hostPlatform = targetSystem;
 
               imports = [
-                ../../components/custompackages/audio_sink.nix
+                ../../components/custompackages/audio-sink.nix
               ];
               services.audiosink.enable = true;
 

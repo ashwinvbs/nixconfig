@@ -7,7 +7,7 @@
 {
   # The TLS front-end that publishes this service over the tailscale
   # certificate lives with the certificate it consumes, in
-  # components/custompackages/tailscale_cert.nix.
+  # components/custompackages/tailscale-cert.nix.
   config = lib.mkMerge [
     ({
       services.ollama = {

@@ -21,7 +21,7 @@ let
       pkgs.systemd
       pkgs.util-linux
     ];
-    text = builtins.readFile ./setup_autounlock.sh;
+    text = builtins.readFile ./setup-autounlock.sh;
   };
 in
 {

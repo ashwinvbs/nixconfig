@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# setup_autounlock.sh — bring a machine from "keys not enrolled" to "volume
+# setup-autounlock.sh — bring a machine from "keys not enrolled" to "volume
 # unsealed by the TPM", doing only what the machine's current state allows.
 #
 # States and outcomes:
@@ -35,7 +35,7 @@ pk_pem="$pki_bundle/keys/PK/PK.pem"
 # .pcrlockPolicy points the tool at this path instead.
 pcrlock_policy="/nix/managed-state/var/lib/systemd/pcrlock.json"
 # Must match boot.lanzaboote.measuredBoot.pcrs in
-# components/custompackages/tpm_unlock/default.nix. A policy that covers less than this is a
+# components/custompackages/tpm-unlock/default.nix. A policy that covers less than this is a
 # degraded policy, not a weaker-but-fine one.
 required_pcrs=(4 7)
 # Not on PATH: systemd ships it in lib/systemd, not bin.
@@ -43,7 +43,7 @@ pcrlock_bin="/run/current-system/systemd/lib/systemd/systemd-pcrlock"
 
 usage() {
   cat <<'EOF'
-Usage: setup_autounlock.sh [options]
+Usage: setup-autounlock.sh [options]
 
   --dry-run            print what would be done, change nothing
   -h, --help           this text
@@ -54,7 +54,7 @@ pcrlock policy does not cover PCR 4 + 7.
 EOF
 }
 
-log() { printf 'setup_autounlock: %s\n' "$*" >&2; }
+log() { printf 'setup-autounlock: %s\n' "$*" >&2; }
 die() {
   local code=$1
   shift
