@@ -80,6 +80,17 @@ let
     '';
   };
 
+  # One goose session per directory: resumes the session named after the
+  # directory's physical path, or creates it on first use.
+  goose-session = pkgs.writeShellApplication {
+    name = "goose-session";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+    ];
+    text = builtins.readFile ./goose-session.sh;
+  };
+
   # Script to spin up a quick vm based on config passed in args
   test-nixconfig = pkgs.writeShellApplication {
     name = "test-nixconfig";
@@ -92,6 +103,7 @@ in
     nixos-update
     debug-kernel-interrupts
     fw-setchargelimit
+    goose-session
     reboot-to-firmware
     ssh-forward
     ssh-keepalive
