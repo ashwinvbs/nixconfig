@@ -18,6 +18,26 @@ let
     '';
   };
 
+  # Audit the impermanence state root for data whose persistence rule no longer
+  # exists (a removed fileSystems entry, a disabled service, a renamed path).
+  # Exit 1 means stale data was found, so it can gate a maintenance script;
+  # --root/--sys-root make it usable against an offline mount, and against the
+  # fixture tree in components/test/test-audit-nix-state.nix.
+  audit-nix-state = pkgs.writeShellApplication {
+    name = "audit-nix-state";
+    # The script treats a failing `stat` as data, so errexit would change its
+    # meaning; it manages its own `set -uo pipefail`.
+    bashOptions = [
+      "nounset"
+      "pipefail"
+    ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.gnused
+    ];
+    text = builtins.readFile ./audit-nix-state.sh;
+  };
+
   # Other utility scripts
   reboot-to-firmware = pkgs.writeShellApplication {
     name = "reboot-to-firmware";
@@ -101,6 +121,7 @@ in
 {
   config.environment.systemPackages = with pkgs; [
     nixos-update
+    audit-nix-state
     debug-kernel-interrupts
     fw-setchargelimit
     goose-session
