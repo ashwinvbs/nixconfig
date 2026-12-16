@@ -72,7 +72,7 @@ in
       after = [ "graphical-session.target" ];
       partOf = [ "graphical-session.target" ];
 
-      environment.PATH = "/run/current-system/sw/bin";
+      environment.PATH = lib.mkForce "/run/current-system/sw/bin:/run/wrappers/bin";
 
       serviceConfig = {
         ExecStart = "${pkgs.guake}/bin/guake";
