@@ -54,6 +54,7 @@ in
     services.gnome.core-apps.enable = false;
     environment.systemPackages = with pkgs; [
       gnome-console
+      guake
       nautilus
     ];
 
