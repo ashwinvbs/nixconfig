@@ -71,6 +71,9 @@ in
       wantedBy = [ "graphical-session.target" ];
       after = [ "graphical-session.target" ];
       partOf = [ "graphical-session.target" ];
+
+      environment.PATH = "/run/current-system/sw/bin";
+
       serviceConfig = {
         ExecStart = "${pkgs.guake}/bin/guake";
         Restart = "on-failure";
