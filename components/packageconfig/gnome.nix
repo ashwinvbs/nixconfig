@@ -61,6 +61,22 @@ in
     # VTE shell integration for gnome-console
     programs.bash.vteIntegration = true;
 
+    # Guake is a drop-down terminal: it starts hidden and its window is shown on
+    # demand, so it belongs to the session rather than to the app list. GNOME
+    # reaches graphical-session.target itself (NixOS skips its fake target for
+    # systemd-aware sessions), and guake stays in the foreground, so a plain
+    # simple service is enough.
+    systemd.user.services.guake = {
+      description = "Guake drop-down terminal";
+      wantedBy = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      partOf = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${pkgs.guake}/bin/guake";
+        Restart = "on-failure";
+      };
+    };
+
     # Override default mimeapps for nautilus
     environment.sessionVariables.XDG_DATA_DIRS = [ "${mimeAppsList}/share" ];
 
