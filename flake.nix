@@ -37,6 +37,14 @@
       url = "github:nix-community/lanzaboote";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # vpnwrap: the WireGuard-namespace command and the identity provisioner
+    # that mints the configs it uses. Module in mkHost, packages as
+    # `vpnwrapPkgs`.
+    vpnwrap = {
+      url = "github:ashwinvbs/vpnwrap";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -47,6 +55,7 @@
       nixpkgs-unstable,
       disko,
       lanzaboote,
+      vpnwrap,
       ...
     }:
     let
@@ -72,6 +81,8 @@
           specialArgs = {
             inherit flakeRef;
             pkgsUnstable = nixpkgs-unstable.legacyPackages.x86_64-linux;
+            # The vpnwrap flake's packages (command, sandbox, service).
+            vpnwrapPkgs = vpnwrap.packages.x86_64-linux;
           };
           modules = [
             ./components
@@ -80,6 +91,7 @@
             disko.nixosModules.disko
             impermanence.nixosModules.impermanence
             lanzaboote.nixosModules.lanzaboote
+            vpnwrap.nixosModules.vpn-provisioner
             {
               networking.hostName = hostname;
               programs.command-not-found.dbPath = nixpkgs-channel + "/nixos/programs.sqlite";

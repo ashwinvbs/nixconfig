@@ -191,7 +191,8 @@
         "lanzaboote": "lanzaboote",
         "nixpkgs": "nixpkgs",
         "nixpkgs-channel": "nixpkgs-channel",
-        "nixpkgs-unstable": "nixpkgs-unstable"
+        "nixpkgs-unstable": "nixpkgs-unstable",
+        "vpnwrap": "vpnwrap"
       }
     },
     "rust-overlay": {
@@ -212,6 +213,26 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "vpnwrap": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798335702,
+        "narHash": "sha256-WciYrgAHysp0lJAbfYMHq82r1lXmnPplvPuyhIlOtDw=",
+        "owner": "ashwinvbs",
+        "repo": "vpnwrap",
+        "rev": "d77b262b6ef9288c728f715a105f4990d7dee817",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ashwinvbs",
+        "repo": "vpnwrap",
         "type": "github"
       }
     }

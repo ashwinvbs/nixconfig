@@ -61,7 +61,7 @@ let
         isAdmin = mkOption {
           type = types.bool;
           default = false;
-          description = "Add admin groups (wheel, dialout, plus scanner/lp/libvirtd when enabled).";
+          description = "Add admin groups (wheel, dialout, plus scanner/lp/libvirtd/vpnwrap when enabled).";
         };
 
         persist = mkOption {
@@ -137,6 +137,9 @@ in
         ++ lib.optional config.hardware.sane.enable "scanner"
         ++ lib.optional config.services.printing.enable "lp"
         ++ lib.optional config.virtualisation.libvirtd.enable "libvirtd"
+        # `or false`: the test VM imports components/ without the vpnwrap
+        # module, which is what declares the option.
+        ++ lib.optional (config.services.vpnwrap.provisioner.enable or false) "vpnwrap"
       );
     }) config.installconfig.users;
 
