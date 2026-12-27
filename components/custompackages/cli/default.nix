@@ -112,10 +112,10 @@ let
   };
 
   # Script to spin up a quick vm based on config passed in args
-  test-nixconfig = pkgs.writeShellApplication {
-    name = "test-nixconfig";
+  buildvm = pkgs.writeShellApplication {
+    name = "buildvm";
     runtimeInputs = [ ];
-    text = builtins.readFile ./test-nixconfig.sh;
+    text = builtins.readFile ./buildvm.sh;
   };
 in
 {
@@ -128,6 +128,6 @@ in
     reboot-to-firmware
     ssh-forward
     ssh-keepalive
-    test-nixconfig
+    buildvm
   ];
 }

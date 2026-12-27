@@ -96,8 +96,10 @@ Commands available on configured hosts (defined in `components/custompackages/cl
 - `setup-autounlock` — enroll the Secure Boot keys and/or seal the LUKS volume to
   the TPM, depending on the machine's state (see below).
 - `ssh-forward <host> <port>`, `ssh-keepalive <host>`, `debug-kernel-interrupts`.
-- `test-nixconfig [path]` — build and run a throwaway VM from a module file or
-  from a checkout (a directory containing `components/` + `hosts/`).
+- `buildvm [--run] [path]` — build a throwaway VM from a module file or
+  from a checkout (a directory containing `components/` + `hosts/`). The build
+  runs in the config's directory and leaves `result` there; the VM starts only
+  with `--run`.
 
 Package versions therefore move only when the lock moves. Bumping it is a repo
 change: run `nix flake update` (or edit `inputs.nixpkgs.url` for a release bump),
