@@ -84,9 +84,10 @@ nixpkgs (and the channel tarball that supplies `programs.sqlite`).
 Machines follow this repo's default branch (the reference is the `flakeRef`
 constant in `flake.nix`, passed to modules via `specialArgs`).
 `system.autoUpgrade` (`components/packageconfig/autoupgrade.nix`) runs daily with
-`nixos-rebuild <operation> --refresh --flake github:ashwinvbs/nixconfig#<host>`;
-`--refresh` re-resolves the flake inputs, so it picks up new commits and a new
-`nixos-26.11` snapshot.
+`nixos-rebuild <operation> --refresh --flake github:ashwinvbs/nixconfig#<host>`.
+`--refresh` only zeroes Nix's download caches: it re-fetches the repo, so new
+commits land, but it does not touch `flake.lock`, so the package versions stay
+exactly what the lock pins.
 
 Commands available on configured hosts (defined in `components/custompackages/cli/`):
 
@@ -98,9 +99,11 @@ Commands available on configured hosts (defined in `components/custompackages/cl
 - `test-nixconfig [path]` — build and run a throwaway VM from a module file or
   from a checkout (a directory containing `components/` + `hosts/`).
 
-Bumping nixpkgs is a repo change: edit `inputs.nixpkgs.url` (or run
-`nix flake update`) and push. `nixpkgs` and `nixpkgs-channel` must stay on the
-same rev; `nix flake update` bumps both.
+Package versions therefore move only when the lock moves. Bumping it is a repo
+change: run `nix flake update` (or edit `inputs.nixpkgs.url` for a release bump),
+commit and push; each host picks the new snapshot up on its next upgrade run.
+`nixpkgs` and `nixpkgs-channel` must stay on the same rev — `nix flake update`
+bumps both.
 
 `reboot-to-firmware` and `nixos-update` affect the running system — double-check
 before using them.

@@ -5,8 +5,8 @@
   ...
 }:
 let
-  # Upgrade script. The system is defined by flake.nix; --refresh re-resolves
-  # the flake inputs (nixpkgs + the channel tarball) to their current revs.
+  # Upgrade script. The system is defined by flake.nix; --refresh re-fetches the
+  # repo so new commits land, but the inputs stay at flake.lock.
   nixos-update = pkgs.writeShellApplication {
     name = "nixos-update";
     runtimeInputs = [

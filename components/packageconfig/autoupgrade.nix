@@ -11,13 +11,14 @@
       randomizedDelaySec = "30min";
       dates = "daily";
 
-      # Follow the repo's default branch. nixos-rebuild honours flake.lock, and
-      # the module already passes --refresh for flakes, which re-resolves the
-      # inputs (nixpkgs + the channel tarball) to their current revs.
+      # Follow the repo's default branch. --refresh (added by the module for
+      # flakes) only zeroes Nix's download caches: the repo is re-fetched, so
+      # new commits land, but flake.lock still decides the inputs and the
+      # package versions move only when it is bumped and pushed.
       flake = "${flakeRef}#${config.networking.hostName}";
 
-      # --upgrade updates root's nixos channel; the flake inputs are refreshed
-      # instead, so leave it off.
+      # --upgrade updates root's nixos channel, which the flake does not read;
+      # leave it off.
       upgrade = false;
     })
 

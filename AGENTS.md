@@ -248,9 +248,10 @@ Maintenance commands available on configured hosts: `nixos-update`, `audit-nix-s
   unpinned `builtins.fetchTarball` inside `components/` for host config.
 - **Lockfile, not channels, drives hosts.** `system.autoUpgrade.flake` runs
   `nixos-rebuild … --refresh --flake github:ashwinvbs/nixconfig#<host>` daily, so hosts
-  follow the default branch and a refreshed `flake.lock`. Tests and embedded targets pin
-  their own nixpkgs (`fetchTarball` `nixos-26.11` / their own flakes) and are unaffected
-  by the root `flake.lock`.
+  follow the default branch; `--refresh` re-fetches the repo but does not move inputs,
+  so package versions change only when `flake.lock` is bumped and pushed. Tests and
+  embedded targets pin their own nixpkgs (`fetchTarball` `nixos-26.11` / their own
+  flakes) and are unaffected by the root `flake.lock`.
 - **`nixpkgs.config`/`hostPlatform` live in `hosts/common.nix`**, so they apply to every
   real host. A `runNixOSTest` node must not import that module: the harness supplies its
   own `pkgs`, which makes the `nixpkgs.*` options read-only (`testvm.nix` imports
