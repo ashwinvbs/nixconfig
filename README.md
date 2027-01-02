@@ -107,7 +107,10 @@ Commands available on configured hosts (defined in `components/custompackages/cl
 
 Package versions therefore move only when the lock moves. Bumping it is a repo
 change: run `nix flake update` (or edit `inputs.nixpkgs.url` for a release bump),
-commit and push; each host picks the new snapshot up on its next upgrade run.
+commit and push; each host picks the new snapshot up on its next upgrade run. The
+`flake-lock` workflow does this daily: it updates the lock, checks that every host
+still evaluates (no derivation is built), and pushes the commit only if that
+passes.
 `nixpkgs` and `nixpkgs-channel` must stay on the same rev — `nix flake update`
 bumps both.
 

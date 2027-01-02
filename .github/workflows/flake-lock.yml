@@ -1,0 +1,70 @@
+# Update flake.lock and check that every host still evaluates.
+#
+# Evaluate only: this job never builds a derivation. `nix eval` on each host's
+# toplevel drvPath runs the whole module system — option names, types, merge
+# conflicts and `assertions` — which is the class of error a lock bump actually
+# introduces here. It cannot catch a build failure (vpnwrap's Rust crate under a
+# newer rustc, say); a host whose upgrade fails to build stays on its current
+# generation, and the failure shows up in its journal.
+#
+# `nix flake update` moves every input together, so nixpkgs and nixpkgs-channel
+# stay on the same rev. The commit is only made when the evaluation passed.
+#
+# Runs daily and on demand; change the cron below to change the cadence.
+
+name: flake-lock
+
+on:
+  schedule:
+    # Daily, 17 minutes past the hour: GitHub warns that the top of the hour is
+    # its high-load window, where scheduled runs are delayed or dropped.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          # Nothing is built or substituted, so no cache is configured.
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Update flake.lock
+        run: nix flake update
+
+      - name: Evaluate every host
+        run: |
+          set -eu
+          hosts=$(nix eval --raw .#nixosConfigurations \
+            --apply 'x: builtins.concatStringsSep " " (builtins.attrNames x)')
+          echo "hosts: $hosts"
+          for host in $hosts; do
+            echo "::group::evaluating $host"
+            nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath"
+            echo "::endgroup::"
+          done
+
+      - name: Commit and push the lock
+        run: |
+          set -eu
+          if git diff --quiet -- flake.lock; then
+            echo "flake.lock is unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flake.lock
+          git commit -m "Update flake.lock"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
