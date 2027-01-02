@@ -39,6 +39,9 @@ let
             type = lib.types.listOf lib.types.unspecified;
             default = [ ];
           };
+          options.system.build.pruneGenerations = lib.mkOption {
+            type = lib.types.unspecified;
+          };
         }
       )
     ];

@@ -21,11 +21,16 @@
         max-free = ${toString (4 * 1024 * 1024 * 1024)}
       '';
 
-      # Clean up 2 day old packages. We can afford short cleanup duration as we rely on daily updates
+      # Collect garbage only; generations are never pruned here. An age-based
+      # prune deleted the *booted* generation's link (it only protects the
+      # current one), which silently disabled lanzaboote's protection of the
+      # booted UKI and wedged every following upgrade. Generations are pruned by
+      # the upgrade itself — `prune-generations`, which knows which one must
+      # stay.
       gc = {
         automatic = true;
         dates = "daily";
-        options = "--delete-older-than 2d";
+        options = "";
       };
 
       # Enable flakes system-wide

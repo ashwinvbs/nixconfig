@@ -34,4 +34,12 @@
       };
     })
   ];
+
+  # The new generation needs one of lzbt's four ESP slots, so free the oldest
+  # generation that is neither booted nor current before building it. Never the
+  # booted one: its UKI is what the pcrlock policy is built from.
+  config.systemd.services.nixos-upgrade = {
+    path = [ config.system.build.pruneGenerations ];
+    preStart = "prune-generations";
+  };
 }

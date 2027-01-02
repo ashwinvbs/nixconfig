@@ -92,6 +92,10 @@ exactly what the lock pins.
 Commands available on configured hosts (defined in `components/custompackages/cli/`):
 
 - `nixos-update` — `nixos-rebuild boot --refresh --flake github:ashwinvbs/nixconfig#$(hostname)`.
+- `prune-generations [n]` — prune the profile to `n` generations (default 3)
+  while keeping the booted and current ones, so the next generation still fits
+  lanzaboote's four ESP slots; `nixos-update` and the daily upgrade run it
+  first.
 - `reboot-to-firmware` — reboot straight into firmware setup.
 - `setup-autounlock` — enroll the Secure Boot keys and/or seal the LUKS volume to
   the TPM, depending on the machine's state (see below).
@@ -119,6 +123,13 @@ initrd + cmdline) and PCR 7 (the Secure Boot policy). The policy file lives at
 TPM NV index and sealed recovery PIN belong to this machine, so it has to survive
 reboots, and it is deliberately not an impermanence bind mount (pcrlock rewrites
 it with an atomic `rename()`, which cannot write through one).
+
+The profile is kept at three generations at most, so the upgrade's own
+generation still fits lanzaboote's four ESP slots: `prune-generations` (run by
+`nixos-update` and before every automatic upgrade) prunes the profile to three
+generations, always keeping the booted and the current one, and the daily GC
+never prunes generations — an age-based prune deleted the *booted* one, whose UKI
+the policy is built from.
 
 Any change to the prediction — a rebuild that adds a UKI changes the set of
 bootable images, a firmware or `dbx` update moves PCR 7 — rewrites the NV index,

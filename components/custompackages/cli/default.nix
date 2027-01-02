@@ -5,15 +5,32 @@
   ...
 }:
 let
+  # Free the ESP slot the next generation needs before building it: keep the
+  # profile at three generations (the default), so the upgrade's own makes the
+  # fourth that lzbt has room for. The path options exist only for the harness.
+  # Exposed as system.build.pruneGenerations so the auto-upgrade unit runs the
+  # same script before its own upgrade.
+  prune-generations = pkgs.writeShellApplication {
+    name = "prune-generations";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.nix
+    ];
+    text = builtins.readFile ./prune-generations.sh;
+  };
+
   # Upgrade script. The system is defined by flake.nix; --refresh re-fetches the
-  # repo so new commits land, but the inputs stay at flake.lock.
+  # repo so new commits land, but the inputs stay at flake.lock. The prune runs
+  # first, so the new generation still fits the four slots lzbt has.
   nixos-update = pkgs.writeShellApplication {
     name = "nixos-update";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.nixos-rebuild
+      prune-generations
     ];
     text = ''
+      prune-generations
       exec nixos-rebuild boot --refresh --flake "${flakeRef}#$(uname -n)"
     '';
   };
@@ -119,6 +136,8 @@ let
   };
 in
 {
+  config.system.build.pruneGenerations = prune-generations;
+
   config.environment.systemPackages = with pkgs; [
     nixos-update
     audit-nix-state
@@ -126,6 +145,7 @@ in
     fw-setchargelimit
     goose-session
     reboot-to-firmware
+    prune-generations
     ssh-forward
     ssh-keepalive
     buildvm
