@@ -1,4 +1,7 @@
-{ ... }:
+{
+  vpnwrapPkgs,
+  ...
+}:
 
 {
   installconfig = {
@@ -17,4 +20,16 @@
     SUBSYSTEM=="pci", ATTR{vendor}=="0x8086", ATTR{device}=="0xa0e0", ATTR{power/control}="on"
   '';
   hardware.acpilight.enable = true;
+
+  # vpnwrap runs a command in a namespace that only routes through the
+  # provisioner; the package ships only the pia provider. The credential is not
+  # managed by this repo — see the comment in hosts/nuc.nix for its path and
+  # mode (/nix/secrets/vpn-provisioner/pia, root:root 0400).
+  environment.systemPackages = [ vpnwrapPkgs.vpnwrap ];
+
+  services.vpnwrap.provisioner = {
+    enable = true;
+    secretsDirectory = "/nix/secrets/vpn-provisioner";
+    providers.pia.enable = true;
+  };
 }
