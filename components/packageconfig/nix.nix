@@ -21,16 +21,15 @@
         max-free = ${toString (4 * 1024 * 1024 * 1024)}
       '';
 
-      # Collect garbage only; generations are never pruned here. An age-based
-      # prune deleted the *booted* generation's link (it only protects the
-      # current one), which silently disabled lanzaboote's protection of the
-      # booted UKI and wedged every following upgrade. Generations are pruned by
-      # the upgrade itself — `prune-generations`, which knows which one must
-      # stay.
+      # Collect garbage only; generations are never pruned here, so `options`
+      # keeps its default (no `--delete-older-than`). An age-based prune deleted
+      # the *booted* generation's link (it only protects the current one), which
+      # silently disabled lanzaboote's protection of the booted UKI and wedged
+      # every following upgrade. Generations are pruned by the upgrade itself —
+      # `prune-generations`, which knows which one must stay.
       gc = {
         automatic = true;
         dates = "daily";
-        options = "";
       };
 
       # Enable flakes system-wide
