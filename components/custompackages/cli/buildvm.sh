@@ -158,8 +158,14 @@ cat >"$tempdir/$machine_name.nix" <<EOF
   # All overrides MUST go inside vmVariant to be picked up by system.build.vm
   virtualisation.vmVariant.virtualisation = {
 
-    # Build the fat image securely into the host /nix/store and uses a tiny overlay in /tmp.
-    useBootLoader = true;
+    # Root is a tmpfs and /nix comes from a store image built just before the
+    # VM starts, so no qcow2 is written and nothing of the host's store is
+    # mounted in the guest: the VM is fully ephemeral. There is no bootloader
+    # either — no disk to carry it — so the kernel and initrd are passed to
+    # qemu directly (directBoot).
+    diskImage = null;
+    useBootLoader = false;
+    useNixStoreImage = true;
 
     memorySize = 6144; # 6 GB RAM
     cores = 8;         # 8 CPU Cores
@@ -174,14 +180,28 @@ cat >"$tempdir/$machine_name.nix" <<EOF
 
         # Basic GTK window without host OpenGL hooks.
         "-display gtk"
+
+        # The xchg share over 9p instead of virtiofs: nixpkgs uses virtiofs on
+        # Linux hosts unconditionally, so the share is passed to qemu by hand
+        # and mounted in the guest below.
+        "-virtfs local,path=\$TMPDIR/xchg,security_model=none,mount_tag=xchg"
     ];
 
-    sharedDirectories = lib.mkForce {
-      xchg = {
-        source = ''"\$TMPDIR"/xchg'';
-        target = "/tmp/xchg";
-        writable = true;
-      };
+    # No virtiofs shares at all; the xchg directory is the 9p mount below.
+    sharedDirectories = lib.mkForce { };
+
+    # Guest side of the 9p share, with the options nixpkgs generates for a
+    # writable 9p shared directory.
+    fileSystems."/tmp/xchg" = {
+      device = "xchg";
+      fsType = "9p";
+      neededForBoot = true;
+      options = [
+        "trans=virtio"
+        "version=9p2000.L"
+        "msize=16384"
+        "x-systemd.requires=modprobe@9pnet_virtio.service"
+      ];
     };
   };
 }
