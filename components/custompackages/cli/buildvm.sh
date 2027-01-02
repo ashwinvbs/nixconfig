@@ -94,6 +94,12 @@ cat >"$tempdir/$machine_name.nix" <<EOF
     password = "password";
   };
 
+  # The same size reductions components/base.nix and
+  # components/packageconfig/workstation.nix apply: the imported config may be a
+  # single module rather than the repo's tree, so carry them here.
+  documentation.enable = false;
+  services.speechd.enable = false;
+
   # Disable background indexing to prevent boot lockups
   services.gnome.localsearch.enable = lib.mkForce false;
   services.gnome.tinysparql.enable = lib.mkForce false;
